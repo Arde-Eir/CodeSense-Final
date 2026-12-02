@@ -21,7 +21,7 @@ async function createEnvironment() {
   style.textContent = magneticCss
   dom.window.document.head.append(style)
   const globals = {
-    window: dom.window, document: dom.window.document, Node: dom.window.Node,
+    window: dom.window, document: dom.window.document, navigator: dom.window.navigator, Node: dom.window.Node,
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window), IS_REACT_ACT_ENVIRONMENT: true,
   }
   const previousGlobals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))

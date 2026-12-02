@@ -23,7 +23,7 @@ const items = [
 
 async function createEnvironment() {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/admin' })
-  const globals = { window: dom.window, document: dom.window.document, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true }
+  const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true }
   const previousGlobals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
   const { createRoot } = await import('react-dom/client')

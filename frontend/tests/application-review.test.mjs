@@ -68,6 +68,7 @@ const { SandboxPage } = await server.ssrLoadModule('/src/pages/app/SandboxPage.t
 const { SandboxPreview } = await server.ssrLoadModule('/src/pages/public/SandboxPreview.tsx')
 const { ProtectedRoute } = await server.ssrLoadModule('/src/routes/guards.tsx')
 const { AuthContext } = await server.ssrLoadModule('/src/components/AuthContext.ts')
+const { ClassroomBoundary } = await server.ssrLoadModule('/src/components/ClassroomContext.tsx')
 const { analyzeCode, cancelAnalysis } = await server.ssrLoadModule('/src/services/api.ts')
 const { findPreprocessorDependencyErrors } = await server.ssrLoadModule('/src/services/PreprocessorDependencies.ts')
 const { validateGraph } = await server.ssrLoadModule('/src/services/GraphValidator.ts')
@@ -179,7 +180,8 @@ test('editing code clears old results and a cancelled response cannot replace th
   }
   try {
     await act(async () => env.root.render(React.createElement(MemoryRouter, null,
-      React.createElement(AuthContext.Provider, { value: context() }, React.createElement(SandboxPage)))))
+      React.createElement(AuthContext.Provider, { value: context() },
+        React.createElement(ClassroomBoundary, null, React.createElement(SandboxPage))))))
     await act(async () => select('sandbox-analyze').click())
     await finish()
     assert.notEqual(select('review-graph')?.textContent, 'empty')
@@ -270,7 +272,8 @@ test('a full browser storage quota displays an analysis error and releases the l
   const env = environment(64)
   try {
     await act(async () => env.root.render(React.createElement(MemoryRouter, null,
-      React.createElement(AuthContext.Provider, { value: context() }, React.createElement(SandboxPage)))))
+      React.createElement(AuthContext.Provider, { value: context() },
+        React.createElement(ClassroomBoundary, null, React.createElement(SandboxPage))))))
     const editor = env.dom.window.document.querySelector('[data-testid="review-editor"]')
     const source = editor.value
     await act(async () => env.dom.window.document.querySelector('[data-testid="sandbox-analyze"]').click())

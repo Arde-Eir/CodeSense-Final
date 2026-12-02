@@ -16,7 +16,7 @@ const { ONBOARD_KEY, ONBOARD_ACTIVE_KEY, ONBOARD_STEP_KEY, ONBOARD_VIEW_KEY } = 
 async function createEnvironment(entries) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/home', storageQuota: 1024 })
   const globals = {
-    window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
+    window: dom.window, document: dom.window.document, navigator: dom.window.navigator, localStorage: dom.window.localStorage,
     Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
   }
   const previousGlobals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
