@@ -1,3 +1,5 @@
+import { learningProgressQuery, learningProfileQuery } from '@/services/classrooms';
+import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 // Quest access depends on the previous quest's first_completed_at, which survives retakes.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -269,7 +271,10 @@ const QuestMixPanel: React.FC<{ quests: QuestRow[]; totalXP: number }> = ({ ques
 export const CampaignInside: React.FC = () => {
   const { phase: phaseParam } = useParams<{ phase: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user: accountUser } = useAuth();
+  const user = useLearningProfile(accountUser);
+  const { section } = useClassroom();
+  const sectionId = section?.id ?? null;
 
   const phase: Phase = isCampaignPhase(phaseParam)
     ? phaseParam
@@ -311,9 +316,7 @@ export const CampaignInside: React.FC = () => {
           return;
         }
 
-        const { data: previousProgress, error: previousProgressError } = await supabase
-          .from('mission_progress')
-          .select('questid, first_completed_at')
+        const { data: previousProgress, error: previousProgressError } = await learningProgressQuery(sectionId, 'questid, first_completed_at')
           .eq('userid', user.id)
           .in('questid', previousQuests.map(quest => quest.id));
         if (fetchId !== fetchIdRef.current) return;
@@ -326,9 +329,7 @@ export const CampaignInside: React.FC = () => {
         }
       }
 
-      const { data: ud, error: userError } = await supabase
-        .from('users')
-        .select('totalxp')
+      const { data: ud, error: userError } = await learningProfileQuery(sectionId, 'totalxp')
         .eq('id', user.id)
         .single();
       if (fetchId !== fetchIdRef.current) return;
@@ -385,9 +386,7 @@ export const CampaignInside: React.FC = () => {
 
       let mp: MissionProgress[] = [];
       if (qList.length > 0) {
-        const { data: pData, error: pErr } = await supabase
-          .from('mission_progress')
-          .select('id,userid,questid,status,attempts,hintsused,startedat,completedat,first_completed_at,updatedat,xp_gained,completed_activities')
+        const { data: pData, error: pErr } = await learningProgressQuery(sectionId, 'id,userid,questid,status,attempts,hintsused,startedat,completedat,first_completed_at,updatedat,xp_gained,completed_activities')
           .eq('userid', user.id)
           .in('questid', qList.map(quest => quest.id));
         if (fetchId !== fetchIdRef.current) return;
@@ -408,12 +407,12 @@ export const CampaignInside: React.FC = () => {
     } finally {
       if (fetchId === fetchIdRef.current) setLoading(false);
     }
-  }, [user?.id, phase]);
+  }, [user?.id, sectionId, phase]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || sectionId !== null) return;
     const ch = supabase
       .channel(`campaign-inside-${phase}-${user.id}`)
       .on('postgres_changes', {
@@ -429,7 +428,7 @@ export const CampaignInside: React.FC = () => {
       })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [user?.id, phase, fetchAll]);
+  }, [user?.id, sectionId, phase, fetchAll]);
 
   const accent      = levelInfo.accent_color;
   const levelNumber = levelForPhase(phase);

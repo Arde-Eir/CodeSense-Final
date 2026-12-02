@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
+import { PasswordInput } from '@/components/PasswordInput';
 
 const BannedModal: React.FC<{ reason: string; onClose: () => void }> = ({ reason, onClose }) => (
   <div style={{
@@ -183,12 +184,12 @@ export const LoginPage: React.FC = () => {
 
           <div style={{ marginBottom: '25px' }}>
             <label htmlFor="login-secret-code" style={labelStyle}>SECRET CODE</label>
-            <input
+            <PasswordInput
               id="login-secret-code"
+              visibilityLabel="secret code"
               name="secretCode"
               autoComplete="current-password"
               disabled={isLoading}
-              type="password"
               required
               style={inputStyle}
               value={formData.secretCode}
@@ -202,6 +203,7 @@ export const LoginPage: React.FC = () => {
             {isLoading ? 'DECRYPTING...' : 'LOGIN'}
           </button>
         </form>
+        <p style={{ textAlign: 'center', marginTop: 14 }}><Link to="/forgot-password" data-testid="login-forgot-password" style={linkStyle}>Forgot your secret code?</Link></p>
 
         <div style={{ margin: '20px 0', textAlign: 'center', color: '#444' }}>OR</div>
 

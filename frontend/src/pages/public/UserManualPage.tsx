@@ -537,12 +537,16 @@ const SECTIONS: ManualSection[] = [
     id: 'leaderboard',
     icon: '🎖',
     title: 'Leaderboard',
-    summary: 'Sorts, filters, player detail modal, realtime updates.',
+    summary: 'Global rankings in personal practice and separate section standings.',
     content: (
       <>
         <p>
-          The leaderboard subscribes to the <b>users</b> table via Supabase
-          realtime, so rank changes reflect within seconds — no refresh needed.
+          In <b>personal practice</b>, the leaderboard shows global player rankings.
+          Its realtime updates depend on the deployment configuration. The controls
+          below apply to that global view. With a section selected, this page shows
+          that section’s students and section XP instead; use Refresh standings to
+          reload it. Switch to personal practice from the profile menu to return
+          to the global leaderboard.
         </p>
         <DataTable
           headers={['CONTROL', 'BEHAVIOUR']}
@@ -562,6 +566,30 @@ const SECTIONS: ManualSection[] = [
   },
 
   {
+    id: 'classrooms',
+    icon: '🏫',
+    title: 'Sections and student records',
+    summary: 'Join a class, use separate progress, and preserve or delete managed sections.',
+    content: (
+      <>
+        <p>When classrooms are enabled, open the dashboard profile menu and choose <b>Sections &amp; records</b>. Enter your professor’s invitation code to join. Each new section starts campaign progress, XP and analysis counts fresh. Records from earlier sections and personal practice remain separate.</p>
+        <p>Choose <b>Open section</b> to use its learning environment. Its leaderboard contains students from that section. The profile menu shows the selected environment and offers <b>Switch to personal practice</b>, where the global leaderboard remains available.</p>
+        <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Professor and administrator access</h4>
+        <p>A system administrator grants professor access to an existing player account under Sections &amp; student records. Choosing the Professional profile category does not grant this permission. Professors can create sections and manage their own students and records without global administrator privileges. Students can join sections and review permitted records; management controls are restricted to authorized accounts.</p>
+        <DataTable headers={['ACTION', 'RESULT']} rows={[
+          ['Create fresh section', 'Professor or administrator: enter a block name and academic term, then share its invitation code with the intended students. Sections use the shared lesson library.'],
+          ['Preserve', 'Section manager: archive the section and retain its records and standings for viewing. New enrollment and activity saves stop. Archive and Preserve describe the same action.'],
+          ['Delete', 'Section manager: type the exact section name to confirm permanent removal of its enrollments, progress, XP, standings and saved analyses. This cannot be undone.'],
+          ['Review records', 'Open an earlier or preserved section to view its standings and permitted saved records. Professors can review their students; students can open their own saved section records.'],
+          ['Manage XP & leaderboard', 'Authorized professors: set a student’s section XP, hide or show them in the section leaderboard, and record a reason. Level and rank update from XP. Recent adjustments are listed in the dialog. Personal records and other sections stay separate.'],
+          ['Remove enrollment', 'Remove a student from the active section while preserving their saved section records. Removed students no longer appear in the student leaderboard. This does not delete their account.'],
+        ]} />
+        <p>Separate sections organize learning records while sharing the same service capacity. They do not guarantee faster processing or unlimited simultaneous users. Preserve retains data in storage; Delete leaves student accounts, personal records and other sections separate.</p>
+      </>
+    ),
+  },
+
+  {
     id: 'dashboard',
     icon: '🏠',
     title: 'Home Dashboard & Command Center',
@@ -573,7 +601,7 @@ const SECTIONS: ManualSection[] = [
           rows={[
             ['🔍 Search bar',          'Unified search across actions, players, quests, and your own reports (300ms debounce, AbortController-guarded).'],
             ['🔔 Bell',                'Notification dropdown with unread badge (pulsing). See §🔔 Notifications.'],
-            ['👤 Profile dropdown',    'Profile Image · Announcements · Progress · Tutorials · User Manual · About · (Admin Panel if admin) · Log Out.'],
+            ['👤 Profile dropdown',    'Profile Image · Announcements · Progress · Tutorials · User Manual · About · Sections & records when enabled · Switch to personal practice when a section is selected · Admin Panel if admin · Log Out.'],
             ['Hero',                   'Personalised greeting with your current rank.'],
             ['Mode Cards',             'Sandbox · Campaign Mode (Campaign is locked for guests).'],
             ['🎯 Command Center',      'Quick Start (reloads last snippet) · Tutorials link · 3 stat chips · Recent Project History · User Manual / Progress shortcuts.'],
@@ -630,8 +658,10 @@ const SECTIONS: ManualSection[] = [
             [<b>Audit Logs</b>,   'The latest 100 admin audit entries, with admin name, target, details, and timestamp.'],
             [<b>Maintenance</b>,  'Block non-admin use site-wide while keeping admin sign-in available, and edit the message.'],
             [<b>Announcements</b>,'Create / delete announcements with priority + pin. Appears instantly in the notification bell.'],
+            [<b>Analyzer Studio</b>, 'Review supported topics, use guided language options and ready-made examples, test a draft, and publish it. Raw grammar is under Advanced. Backups & restore offers previous published versions, the CodeSense default, and downloaded backup import/export.'],
           ]}
         />
+        <p>Analyzer Studio changes parser grammar within the installed analysis engine’s supported scope. Grammar edits alone do not add OOP, template analysis or new semantic capabilities. Those require development and validation. Campaign lessons and activities are edited separately in Quest Builder; publishing grammar does not generate teaching content.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Progress preview and live help</h4>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
           <li><b>View Progress</b> opens a read-only profile and learning-progress snapshot; it never swaps your login identity.</li>
@@ -768,6 +798,38 @@ const SECTIONS: ManualSection[] = [
             ['Mark all notifications read','🔔 dropdown → top-right link.'],
           ]}
         />
+      </>
+    ),
+  },
+
+  {
+    id: 'account-recovery',
+    icon: '🔑',
+    title: 'Recover a forgotten secret code',
+    summary: 'Request a reset email and set a new secret code.',
+    content: (
+      <>
+        <ol style={{ paddingLeft: 20, lineHeight: 1.9 }}>
+          <li>On the login page, choose <b>Forgot your secret code?</b></li>
+          <li>Enter the email address registered to your account and request a reset email.</li>
+          <li>Open the recovery link on the intended CodeSense site. Enter and confirm a new secret code of 8–128 characters.</li>
+          <li>After the update succeeds, sign in using your player name and new secret code.</li>
+        </ol>
+        <p>Delivery depends on the deployment’s email settings. If a link is invalid or expired, request a new one. Never share the recovery link or secret code with another user. A player-name sign-in configuration error requires the system maintainer to repair backend settings; changing your secret code does not repair that configuration.</p>
+      </>
+    ),
+  },
+
+  {
+    id: 'hosting-faq',
+    icon: '🌐',
+    title: 'Hosting FAQ',
+    summary: 'Can the frontend and backend use one hosting service?',
+    content: (
+      <>
+        <p><b>Yes.</b> A hosting service that supports the Node.js backend can serve the website and API under one domain. For example, the website could open at <code>codesense.university.edu</code> and API requests could use <code>codesense.university.edu/api/...</code>.</p>
+        <p>The current project needs deployment changes first. A maintainer must configure the backend to serve the built frontend, handle direct page links and refreshes, and update the build commands, API address and authentication settings. The receiving professor would then use one website address.</p>
+        <p>Supabase remains a separate connected service for the database, authentication and storage. Combining application hosting can simplify deployment management; performance still depends on hosting resources, service limits and the number of simultaneous students. Test the intended classroom workload before turnover.</p>
       </>
     ),
   },

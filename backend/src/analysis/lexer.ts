@@ -23,6 +23,7 @@ const TOKEN_PATTERNS: Array<{ type: Token['type']; pattern: RegExp }> = [
   { type: 'Literal',    pattern: /[0-9]+[uU]?[lL]{0,2}/y },
   { type: 'Literal',    pattern: /'(\\(?:[abfnrtvx\\'"?0]|[0-7]{1,3}|x[0-9a-fA-F]{1,2})|[^'\\\r\n])'/y },
   { type: 'Literal',    pattern: /"(\\(?:[abfnrtvx\\'"?\n0]|[0-7]{1,3}|x[0-9a-fA-F]{1,2})|[^"\\\r\n])*"/y },
+  { type: 'Operator',   pattern: /(and|or)\b/y },
   { type: 'Identifier', pattern: /(cout|cin|cerr|clog|endl|getline|fixed|setprecision|setw|setfill|showpoint|left|right|boolalpha|noboolalpha|pow|sqrt|abs|fabs|ceil|floor|round|fmod|log|log2|log10|exp|sin|cos|tan|asin|acos|atan|atan2|system|exit|rand|srand|stoi|stod|stof|stol|stoul|to_string|ifstream|ofstream|fstream|size_t|nullptr_t)\b/y },
   { type: 'Identifier', pattern: /[a-zA-Z_][a-zA-Z0-9_]*/y },
   { type: 'Operator',   pattern: /(<<=|>>=)/y },

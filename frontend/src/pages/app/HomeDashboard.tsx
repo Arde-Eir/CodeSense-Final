@@ -1,3 +1,6 @@
+import { CLASSROOMS_ENABLED, readSectionStandings } from '@/services/classrooms';
+import { learningProgressQuery, learningReportsQuery, learningProfileQuery } from '@/services/classrooms';
+import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
@@ -353,7 +356,10 @@ const AnimatedHero: React.FC<HeroProps> = ({
 
 export const HomeDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { user, isGuest, logout, isAdmin, maintenanceMode, maintenanceMessage, refreshMaintenanceMode } = useAuth();
+  const { user: accountUser, isGuest, logout, isAdmin, maintenanceMode, maintenanceMessage, refreshMaintenanceMode } = useAuth();
+  const user = useLearningProfile(accountUser);
+  const { section, selectSection } = useClassroom();
+  const sectionId = section?.id ?? null;
 
   const [stats, setStats] = useState<DashboardStats>({ sandboxRuns: 0, questsCompleted: 0, xpToNextLevel: null, levelProgress: 0 })
   const [statsLoading, setStatsLoading] = useState(true)
@@ -414,7 +420,9 @@ export const HomeDashboard: React.FC = () => {
     setSearchLoading(true)
     const ql = q.toLowerCase()
     try {
-      const { data: players } = await supabase.from('player_profiles').select('id, playername, totalxp, currentlevel').eq('isactive', true).eq('is_banned', false).ilike('playername', `%${q}%`).limit(5)
+      const { data: players } = sectionId !== null
+        ? { data: (await readSectionStandings(sectionId, 0, q.slice(0, 80))).rows.filter(row => row.rank !== null).slice(0, 5) }
+        : await supabase.from('player_profiles').select('id, playername, totalxp, currentlevel').eq('isactive', true).eq('is_banned', false).ilike('playername', `%${q}%`).limit(5)
       const [t, ph, d] = await Promise.all([
         supabase.from('quests').select('id, title, phase, difficulty, basexp').ilike('title',       `%${q}%`).eq('isactive', true).eq('mode', 'campaign').limit(5),
         supabase.from('quests').select('id, title, phase, difficulty, basexp').ilike('phase',       `%${q}%`).eq('isactive', true).eq('mode', 'campaign').limit(5),
@@ -424,10 +432,10 @@ export const HomeDashboard: React.FC = () => {
       ;[...(t.data ?? []), ...(ph.data ?? []), ...(d.data ?? [])].forEach((item: SearchQuest) => questMap.set(item.id, item))
       let reportsData: SearchReport[] = []
       if (user && !isGuest) {
-        const modeMatch = ['sandbox', 'campaign'].find(m => m.includes(ql) || ql.includes(m))
+        const modeMatch = (['sandbox', 'campaign'] as const).find(m => m.includes(ql) || ql.includes(m))
         const [byMode, byCode] = await Promise.all([
-          modeMatch ? supabase.from('reports').select('id, type, createdat, mode_context').eq('userid', user.id).eq('mode_context', modeMatch).order('createdat', { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
-          supabase.from('reports').select('id, type, createdat, mode_context').eq('userid', user.id).ilike('sourcecode', `%${q}%`).order('createdat', { ascending: false }).limit(5),
+          modeMatch ? learningReportsQuery(sectionId, 'id, type, createdat, mode_context').eq('userid', user.id).eq('mode_context', modeMatch).order('createdat', { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
+          learningReportsQuery(sectionId, 'id, type, createdat, mode_context').eq('userid', user.id).ilike('sourcecode', `%${q}%`).order('createdat', { ascending: false }).limit(5),
         ])
         const rm = new Map<string, SearchReport>()
         ;[...(byMode.data ?? []), ...(byCode.data ?? [])].forEach((report: SearchReport) => rm.set(report.id, report))
@@ -445,10 +453,15 @@ export const HomeDashboard: React.FC = () => {
     } finally {
       if (searchAbortRef.current === controller) setSearchLoading(false)
     }
-  }, [QUICK_ACTIONS, isGuest, user])
+  }, [QUICK_ACTIONS, isGuest, user, sectionId])
 
   const fetchLeaderboard = useCallback(async () => {
     if (!user) return
+    if (sectionId !== null) {
+      const standings = await readSectionStandings(sectionId, 0, '')
+      setLeaderboard(standings.rows.filter(row => row.rank !== null).slice(0, 10)); setMyRank(standings.myRank)
+      return
+    }
     try {
       const { data: lb } = await supabase.from('player_profiles').select('id, playername, totalxp, currentlevel').eq('isactive', true).eq('is_banned', false).order('totalxp', { ascending: false }).limit(10)
       if (lb) {
@@ -462,7 +475,7 @@ export const HomeDashboard: React.FC = () => {
         }
       }
     } catch (e) { console.error('Leaderboard fetch error:', e) }
-  }, [user])
+  }, [user, sectionId])
 
   const fetchAvatar = useCallback(async (cancelled?: { current: boolean }) => {
     if (!user?.id) return
@@ -477,15 +490,11 @@ export const HomeDashboard: React.FC = () => {
   const fetchStats = useCallback(async () => {
     if (!user) return
     try {
-      const { data: profile } = await supabase.from('users').select('totalxp, currentlevel, sandbox_runs').eq('id', user.id).single()
-      const { data: progressRows } = await supabase
-        .from('mission_progress')
-        .select('id, questid, status, first_completed_at')
+      const { data: profile } = await learningProfileQuery(sectionId, 'totalxp, currentlevel, sandbox_runs').eq('id', user.id).single()
+      const { data: progressRows } = await learningProgressQuery(sectionId, 'id, questid, status, first_completed_at')
         .eq('userid', user.id)
       if (profile) setStats({ sandboxRuns: profile.sandbox_runs ?? 0, questsCompleted: countUniqueCompletedQuests((progressRows ?? []) as CompletedMissionRow[]), xpToNextLevel: getXPToNextLevel(profile.totalxp ?? 0), levelProgress: getLevelProgress(profile.totalxp ?? 0) })
-      const { data: snippet } = await supabase
-        .from('reports')
-        .select('sourcecode, createdat')
+      const { data: snippet } = await learningReportsQuery(sectionId, 'sourcecode, createdat')
         .eq('userid', user.id)
         .order('createdat', { ascending: false })
         .limit(1)
@@ -494,16 +503,17 @@ export const HomeDashboard: React.FC = () => {
       await fetchLeaderboard()
     } catch (error) { console.error('Failed to fetch stats:', error) }
     finally { setStatsLoading(false) }
-  }, [fetchLeaderboard, user])
+  }, [fetchLeaderboard, user, sectionId])
 
   useEffect(() => {
     if (!user) { setStatsLoading(false); return }
     const initialStats = setTimeout(fetchStats, 0)
+    if (sectionId !== null) return () => clearTimeout(initialStats)
     const channel = supabase.channel('leaderboard-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'player_profiles' }, () => fetchLeaderboard())
       .subscribe()
     return () => { clearTimeout(initialStats); supabase.removeChannel(channel) }
-  }, [fetchLeaderboard, fetchStats, user])
+  }, [fetchLeaderboard, fetchStats, user, sectionId])
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -630,7 +640,8 @@ export const HomeDashboard: React.FC = () => {
                     <button key={p.id} className="cs-search-result-btn" onClick={() => {
                       setSearchOpen(false); setSearchQuery('');
                       if (p.id === user?.id) navigate('/profile')
-                      else                   setPeekUserId(p.id)
+                      else if (sectionId !== null) navigate('/classrooms')
+                      else setPeekUserId(p.id)
                     }}
                       style={{ width: '100%', background: 'transparent', border: 'none', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', textAlign: 'left' }}>
                       <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg,#4caf50,#2d7a2d)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -695,20 +706,25 @@ export const HomeDashboard: React.FC = () => {
 
           <div ref={profileMenuRef} style={{ position: 'relative', zIndex: 1000 }}>
             <button
+              type="button"
+              data-testid="home-profile-menu-toggle"
+              aria-label="Account menu"
+              aria-expanded={profileMenuOpen}
+              aria-controls="home-profile-menu"
               className="cs-avatar-btn"
-              onMouseDown={(e) => { e.preventDefault(); setProfileMenuOpen(p => !p); }}
+              onClick={() => setProfileMenuOpen(p => !p)}
               style={{ background: 'transparent', border: profileMenuOpen ? '2px solid #4caf50' : '2px solid transparent', borderRadius: '50%', cursor: 'pointer', padding: '2px', width: '38px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
             >
               {avatarUrl ? <img src={avatarUrl} alt="avatar" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} /> : <span style={{ fontSize: '20px' }}>👤</span>}
             </button>
 
             {profileMenuOpen && (
-              <div className="cs-dropdown" style={{
+              <div id="home-profile-menu" className="cs-dropdown" style={{
                 position: 'absolute', top: 'calc(100% + 10px)', right: 0,
                 background: '#0d1117',
                 border: '1px solid #30363d', borderRadius: '14px', minWidth: '240px',
                 boxShadow: '0 20px 50px rgba(0,0,0,0.95)',
-                zIndex: 1000, overflow: 'hidden',
+                zIndex: 1000, maxHeight: 'calc(100dvh - 120px)', overflowY: 'auto',
               }}>
                 <div style={{ padding: '14px 16px', borderBottom: '1px solid #21262d', display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{ width: '38px', height: '38px', borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: avatarUrl ? 'transparent' : 'linear-gradient(135deg,#4caf50,#2d7a2d)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -720,6 +736,17 @@ export const HomeDashboard: React.FC = () => {
                   </div>
                 </div>
                 {[
+                  ...(CLASSROOMS_ENABLED && !isGuest && user !== null ? [{
+                    id: 'classroom-open', icon: '🎓', tint: '#58a6ff', label: 'Sections & records',
+                    sublabel: section ? `${section.name} · ${section.term}${section.archived_at ? ' · Archived' : ''}` : 'Personal practice',
+                    action: () => { navigate('/classrooms'); setProfileMenuOpen(false) },
+                  }, ...(section ? [{
+                    id: 'classroom-personal', icon: '👤', tint: '#3fb950', label: 'Switch to personal practice',
+                    action: () => {
+                      setProfileMenuOpen(false)
+                      void selectSection(null).catch(error => console.error('Switching to personal practice failed', { error }))
+                    },
+                  }] : [])] : []),
                   ...(!isGuest ? [{
                     icon: '⚡', tint: '#facc15',
                     label: lastSnippet ? 'Quick Start — Last Snippet' : 'Quick Start — Fresh Sandbox',
@@ -742,7 +769,7 @@ export const HomeDashboard: React.FC = () => {
                   { icon: '🗺️', tint: '#e3b341', label: isGuest ? 'Start Welcome Tour' : 'Replay Welcome Tour', action: () => { setProfileMenuOpen(false); window.dispatchEvent(new CustomEvent('cs-replay-tour')) } },
                   ...(isAdmin ? [{ icon: '🛡️', tint: '#f85149', label: 'Admin Panel', action: () => { navigate('/admin'); setProfileMenuOpen(false) } }] : []),
                 ].map((item: any) => (
-                  <button key={item.label} className="cs-menu-item" onClick={item.action}
+                  <button key={item.label} data-testid={item.id} className="cs-menu-item" onClick={item.action}
                     style={{ width: '100%', background: 'transparent', border: 'none', color: '#e6edf3', padding: '10px 14px', fontSize: '13px', cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <span style={{
                       width: 28, height: 28, borderRadius: 8, flexShrink: 0,
@@ -962,7 +989,7 @@ export const HomeDashboard: React.FC = () => {
                     return (
                       <div key={player.id}
                         className={`lb-row ${isMe ? 'lb-me' : ''} ${rank === 1 ? 'top1' : ''}`}
-                        onClick={() => { if (isMe) navigate('/profile'); else setPeekUserId(player.id) }}
+                        onClick={() => { if (isMe) navigate('/profile'); else if (sectionId !== null) navigate('/classrooms'); else setPeekUserId(player.id) }}
                         title={isMe ? 'Open your profile' : `View ${player.playername}'s profile`}
                         style={{
                           display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px',

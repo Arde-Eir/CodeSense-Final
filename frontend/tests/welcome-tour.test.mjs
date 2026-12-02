@@ -81,8 +81,21 @@ function TourFixture({ isGuest, isAdmin, initialPath }) {
           React.createElement(Route, { path: '/profile', element: accountPage }),
           React.createElement(Route, { path: '/progress', element: accountPage }),
           React.createElement(Route, { path: '/admin', element: React.createElement(AdminRoute, null, page) }),
-          ...['/signup', '/login', '/leaderboard', '/tutorials'].map(path => React.createElement(Route, { key: path, path, element: page }))))))
+          ...['/signup', '/login', '/leaderboard', '/tutorials', '/sandbox/preview'].map(path => React.createElement(Route, { key: path, path, element: page }))))))
 }
+
+test('a saved guest tour cannot redirect or cover the standalone Sandbox preview', async () => {
+  const env = await createEnvironment([[ONBOARD_ACTIVE_KEY, 'true'], [ONBOARD_STEP_KEY, '0'], [ONBOARD_VIEW_KEY, 'guide']])
+  try {
+    await act(async () => env.root.render(React.createElement(TourFixture, { isGuest: true, isAdmin: false, initialPath: '/sandbox/preview' })))
+    assert.equal(env.select('tour-page-path').textContent, '/sandbox/preview')
+    assert.equal(env.select('welcome-tour-dialog'), null)
+    await env.click('tour-page-replay')
+    assert.equal(env.select('tour-page-path').textContent, '/sandbox/preview')
+    assert.equal(env.select('welcome-tour-dialog'), null)
+    assert.notEqual(env.select('tour-page-background').inert, true)
+  } finally { await env.destroy() }
+})
 
 test('replaying, opening features, exploring, and pausing preserve the current tour step and page state', async () => {
   const env = await createEnvironment([[ONBOARD_KEY, 'done']])

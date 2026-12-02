@@ -1,0 +1,40 @@
+.analyzer-workflow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0; list-style: none; margin: 0 0 24px; }
+.analyzer-option { padding: 20px; border: 1px solid var(--bs-border-color, #405064); border-radius: 12px; }
+.analyzer-workflow strong, .analyzer-workflow span, .analyzer-example-button strong, .analyzer-example-button span { display: block; }
+.analyzer-workflow span { margin-top: 8px; }
+.analyzer-studio-controls { max-width: 1160px; }
+.analyzer-studio-controls [hidden] { display: none !important; }
+.analyzer-workflow button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 18px; border: 1px solid var(--bs-border-color, #ced4da); border-radius: 12px; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.analyzer-workflow button[aria-current="step"] { border-color: #1c73b6; background: #eaf4ff; color: #164d75; }
+.analyzer-workflow button span { display: grid; place-items: center; flex: 0 0 30px; height: 30px; margin: 0; border-radius: 50%; background: #e8edf2; color: #164d75; }
+.analyzer-current .card-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.analyzer-current strong, .analyzer-small-label { display: block; }
+.analyzer-small-label { font-size: .85em; margin-bottom: 6px; }
+.analyzer-draft-status { padding: 6px 12px; border: 1px solid #aec8dc; border-radius: 20px; color: #164d75; background: #eff7ff; font-size: .9em; }
+.analyzer-workspace-nav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+.analyzer-workspace-nav button { padding: 12px 18px; min-height: 44px; border: 1px solid var(--bs-border-color, #ced4da); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.analyzer-workspace-nav button[aria-pressed="true"] { background: #164d75; color: #fff; border-color: #164d75; }
+.analyzer-actions, .analyzer-backup-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.analyzer-actions { position: sticky; bottom: 0; z-index: 2; padding: 16px; border: 1px solid var(--bs-border-color, #ced4da); border-radius: 10px; background: var(--bs-body-bg, #fff); }
+.analyzer-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.analyzer-code { font-family: monospace; tab-size: 2; }
+.analyzer-option-grid, .analyzer-example-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.analyzer-option { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.analyzer-option p { margin: 0; }
+.analyzer-option button { margin-top: auto; }
+.analyzer-option-status { font-size: .9em; font-weight: 600; }
+.analyzer-choice { flex-direction: row; gap: 16px; cursor: pointer; margin: 0; }
+.analyzer-choice input { flex: 0 0 22px; width: 22px; height: 22px; margin-top: 3px; accent-color: #1c73b6; }
+.analyzer-choice strong, .analyzer-choice span span, .analyzer-choice small { display: block; }
+.analyzer-choice strong { margin-bottom: 8px; }
+.analyzer-choice small { margin-top: 12px; font-weight: 500; }
+.analyzer-example-button { text-align: left; padding: 18px; border: 1px solid var(--bs-border-color, #405064); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.analyzer-example-button span { margin-top: 6px; font-size: .9em; }
+.analyzer-example-button:disabled { opacity: .55; cursor: default; }
+.analyzer-example-button:focus-visible, .analyzer-advanced summary:focus-visible { outline: 3px solid #64bbff; outline-offset: 3px; }
+.analyzer-advanced { padding: 16px; border: 1px solid var(--bs-border-color, #405064); border-radius: 10px; margin-bottom: 24px; }
+.analyzer-advanced summary { cursor: pointer; font-weight: 600; }
+.analyzer-advanced[open] summary { margin-bottom: 16px; }
+.analyzer-studio-controls pre { max-height: 350px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.analyzer-workspace-nav button:focus-visible, .analyzer-workflow button:focus-visible { outline: 3px solid #64bbff; outline-offset: 3px; }
+@media (max-width: 720px) { .analyzer-workflow, .analyzer-option-grid, .analyzer-example-grid { grid-template-columns: 1fr; } }

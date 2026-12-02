@@ -45,6 +45,11 @@
 .support-chat form button { background: #1d4ed8; border-color: #3b82f6; }
 .learner-live-support { width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
 .learner-live-support .support-chat { margin-top: 12px; height: min(350px, 48dvh); }
+.learner-support-chat { margin-top: 12px; }
+.learner-support-chat > summary { width: fit-content; color: #93c5fd; cursor: pointer; padding: 8px 0; }
+.learner-support-chat > summary:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+.learner-support-chat[open] > summary .support-chat-show, .learner-support-chat:not([open]) > summary .support-chat-hide { display: none; }
+.learner-support-chat:not([open]) > .support-chat { display: none; }
 @media (max-width: 760px) {
   .support-workspace { padding: 8px; }
   .support-header h2 { font-size: 16px; }

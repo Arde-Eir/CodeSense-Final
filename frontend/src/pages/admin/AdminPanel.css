@@ -27,6 +27,31 @@
 .admin-menu-toggle { display: none; min-height: 44px; padding: 8px 12px; border: 1px solid #687285; border-radius: 6px; background: transparent; color: #fff; font: 600 14px/1.4 'IBM Plex Sans', sans-serif; cursor: pointer; touch-action: manipulation; }
 .admin-navigation button:focus-visible, .admin-navigation a:focus-visible { outline: 2px solid #82c6ff; outline-offset: 2px; }
 
+.admin-shell .admin-quest-workspace { min-width: 0; scroll-margin-top: 20px; }
+.admin-shell .admin-builder-grid { display: block; margin: 0; }
+.admin-shell .admin-builder-grid > .col-md-5, .admin-shell .admin-builder-grid > .col-md-7 { display: contents; }
+.admin-shell .admin-builder-grid [hidden], .admin-shell .admin-builder-grid > [hidden] { display: none !important; }
+.admin-shell .admin-quest-workspace .card-body { padding: 24px; }
+.admin-shell .admin-quest-workspace .form-control, .admin-shell .admin-quest-workspace .form-select { min-height: 44px; padding: 10px 14px; font-size: 15px !important; }
+.admin-shell .admin-quest-workspace textarea.form-control { min-height: 112px; line-height: 1.6; resize: vertical; }
+.admin-shell .admin-quest-workspace .btn { min-height: 42px; padding: 8px 14px; font-size: 14px; }
+.admin-shell .admin-quest-workspace .card-body > .border.rounded { padding: 20px !important; margin-bottom: 20px !important; }
+.admin-shell .admin-builder-grid .card-header, .admin-shell .admin-theory-tools { position: sticky; top: 12px; z-index: 3; background: #fff; }
+.admin-shell #quest-editor-material > .card-header { position: static; }
+.admin-shell .admin-theory-tools { padding: 12px 0; border-bottom: 1px solid #d8e0ea; }
+.admin-shell .admin-quest-tools { position: sticky; bottom: 12px; z-index: 10; box-shadow: 0 -4px 24px #18243318; border: 1px solid #c8d1dc; }
+.admin-shell .admin-quest-tools .card-body { padding: 14px 18px; }
+.admin-shell .admin-quest-tools .admin-section-links { margin-bottom: 12px; }
+.admin-shell .admin-quest-tools .admin-builder-actions { flex-direction: row; align-items: center !important; }
+.admin-shell .admin-quest-tools .admin-builder-actions > * { width: auto; }
+.admin-shell .admin-quest-section-select { display: none; }
+.admin-shell .admin-quest-activity-select { display: flex; align-items: center; gap: 8px; margin: 0; }
+.admin-shell .admin-quest-activity-select select { width: auto; }
+.admin-shell .admin-load-quest-tools { position: static; }
+.admin-shell .admin-load-quest-tools > summary { min-height: 42px; padding: 10px; cursor: pointer; }
+.admin-shell .admin-load-quest-tools .admin-load-quest { position: absolute; bottom: calc(100% + 12px); right: 0; width: min(340px, 100%); padding: 16px; border: 1px solid #c8d1dc; border-radius: 8px; background: #fff; box-shadow: 0 4px 24px #18243324; flex-wrap: wrap; }
+.admin-shell .admin-load-quest-tools:not([open]) .admin-load-quest { display: none; }
+
 @media (max-width: 1199px) {
   .admin-shell .admin-builder-grid > .col-md-5, .admin-shell .admin-builder-grid > .col-md-7 { flex: 0 0 100%; width: 100%; }
   .admin-shell .admin-activity-editor { max-height: none !important; overflow: visible !important; }
@@ -65,11 +90,26 @@
   .admin-shell .admin-inline-form > .btn { flex: 1 1 100%; }
   .admin-shell .admin-section-links a { min-height: 44px; font-size: 14px; }
   .admin-shell .admin-builder-section { scroll-margin-top: 88px; }
+  .admin-shell .admin-quest-workspace { scroll-margin-top: 88px; }
+  .admin-shell .admin-builder-grid .card-header, .admin-shell .admin-theory-tools { top: calc(76px + env(safe-area-inset-top)); }
   .admin-shell .admin-confirm-dialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .admin-shell .admin-confirm-actions { flex-wrap: wrap; }
   .admin-shell .admin-confirm-actions > button { flex: 1 1 100%; }
   .admin-shell .admin-data-tool-copy { min-width: 0 !important; flex-basis: 100% !important; }
   .admin-shell .admin-toast { top: calc(10px + env(safe-area-inset-top)) !important; right: 12px !important; left: 12px; max-width: none; }
+}
+
+@media (max-width: 767px) {
+  .admin-shell .admin-quest-workspace .card-body { padding: 16px; }
+  .admin-shell .admin-quest-tools { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .admin-shell .admin-quest-tools .card-body { padding: 12px; }
+  .admin-shell .admin-quest-tools .admin-section-links { display: none; }
+  .admin-shell .admin-quest-section-select { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .admin-shell .admin-quest-section-select select { flex: 1; width: auto; }
+  .admin-shell .admin-quest-activity-select { width: 100% !important; }
+  .admin-shell .admin-quest-activity-select select { flex: 1; }
+  .admin-shell .admin-quest-tools .admin-builder-actions .btn { width: auto; }
+  .admin-shell .admin-quest-workspace .form-control, .admin-shell .admin-quest-workspace .form-select { font-size: 16px !important; }
 }
 
 @media (max-width: 575px) {

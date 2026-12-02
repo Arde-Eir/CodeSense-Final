@@ -37,7 +37,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ code, onChange, onEditor
   };
 
   return (
-    <div ref={containerRef} style={{ height: '100%', width: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div ref={containerRef} data-testid="source-code-editor" style={{ height: '100%', width: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ 
         padding: '5px 10px', 
         background: theme === 'vs-dark' ? '#1e1e1e' : '#f3f3f3',

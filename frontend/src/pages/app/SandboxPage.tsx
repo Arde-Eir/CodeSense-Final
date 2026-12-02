@@ -1,5 +1,7 @@
+import { learningProfileQuery, logSectionAnalysis } from '@/services/classrooms';
+import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import '@/layout.css';
 import { CodeEditor } from '@/components/Editor/CodeEditor';
 import { analyzeCode, cancelAnalysis } from '@/services/api';
@@ -10,7 +12,6 @@ import { useAuth } from '@/components/AuthContext';
 import { MagneticButton } from '@/components/MagneticButton';
 import { DataIsolationService } from '@/services/DataIsolationService';
 import { DatabaseService } from '@/services/DatabaseService';
-import { supabase } from '@/services/supabase';
 import { getLevelProgress, getXPToNextLevel, getRank } from '@/types';
 import type { AnalysisError, AnalysisResult, SymbolInfo } from '@/types';
 import { ASTViewer } from '@/components/Visualizer/Astviewer';
@@ -160,7 +161,7 @@ const ModeToggle: React.FC<{ mode: AppMode; onChange: (m: AppMode) => void }> = 
       { id: 'analyze' as AppMode, label: '🔍 Analyze Code',    color: '#3fb950' },
       { id: 'build'   as AppMode, label: '🎨 Build Flowchart', color: '#a371f7' },
     ]).map(({ id, label, color }) => (
-      <button key={id} onClick={() => onChange(id)} style={{
+      <button key={id} data-testid={`sandbox-mode-${id}`} onClick={() => onChange(id)} style={{
         padding: '7px 18px', borderRadius: '8px', border: 'none',
         fontSize: '12px', fontWeight: '700', cursor: 'pointer',
         letterSpacing: '0.3px', transition: 'all 0.2s',
@@ -240,6 +241,7 @@ const GeneratedCodeViewer: React.FC<{
           {copied ? '✓ Copied!' : '📋 Copy'}
         </button>
         <button
+          data-testid="sandbox-load-generated"
           onClick={() => onLoadInEditor(code)}
           style={{ flex: 1, padding: '9px', borderRadius: '8px', border: '1px solid rgba(63,185,80,0.4)', background: 'rgba(63,185,80,0.08)', color: '#3fb950', fontSize: '12px', fontWeight: '700', cursor: 'pointer', transition: 'all 0.2s' }}>
           🔍 Load &amp; Analyze
@@ -450,7 +452,13 @@ const AccordionPanel: React.FC<AccordionPanelProps> = ({
 
 export const SandboxPage = () => {
   const navigate = useNavigate();
-  const { user, isGuest } = useAuth();
+  const isPreview = useLocation().pathname === '/sandbox/preview';
+  const exitPath = isPreview ? '/' : '/home';
+  const exitLabel = isPreview ? 'CodeSense — return to homepage' : 'CodeSense — return to dashboard';
+  const { user: accountUser, isGuest } = useAuth();
+  const user = useLearningProfile(accountUser);
+  const { section, refreshSection } = useClassroom();
+  const sectionId = section?.id ?? null;
   const editorRef = useRef<any>(null);
   const analysisRequestRef = useRef(0);
 
@@ -462,7 +470,7 @@ export const SandboxPage = () => {
   const [mode, setMode] = useState<AppMode>('analyze');
   const [code, setCode] = useState<string>(() => {
     try {
-      const restored = sessionStorage.getItem('cs-sandbox-restore');
+      const restored = isPreview ? null : sessionStorage.getItem('cs-sandbox-restore');
       if (restored && restored.trim().length > 0) {
         sessionStorage.removeItem('cs-sandbox-restore');
         return restored;
@@ -578,13 +586,13 @@ int main() {
   const fetchLiveStats = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const { data } = await supabase.from('users').select('totalxp, sandbox_runs').eq('id', user.id).single();
+      const { data } = await learningProfileQuery(sectionId, 'totalxp, sandbox_runs').eq('id', user.id).single();
       if (data) {
         const rank = getRank(data.totalxp ?? 0);
         setLiveStats({ totalXP: data.totalxp ?? 0, currentLevel: rank.level, sandboxRuns: data.sandbox_runs ?? 0, rankName: rank.name });
       }
     } catch (err) { console.error('Failed to fetch live stats:', err); }
-  }, [user?.id]);
+  }, [user?.id, sectionId]);
 
   useEffect(() => { fetchLiveStats(); }, [fetchLiveStats]);
 
@@ -624,14 +632,14 @@ int main() {
 
     let data: AnalysisResult | null = null;
     try {
-      DataIsolationService.saveSandboxCode(isGuest ? null : user?.id || null, sourceCode, 'main.cpp');
+      if (!isPreview) DataIsolationService.saveSandboxCode(isGuest ? null : user?.id || null, sourceCode, 'main.cpp');
       data = await analyzeCode(sourceCode, {
         currentLevel: liveStats?.currentLevel,
       });
       if (requestId !== analysisRequestRef.current) return;
       setResult(data);
       if (!data.success) setActiveTab('logs');
-      if (data.success && isGuest) {
+      if (data.success && isGuest && !isPreview) {
         DataIsolationService.saveGuestProgress({ sandboxProgress: { lastCode: sourceCode } });
       }
     } catch (err) {
@@ -651,9 +659,12 @@ int main() {
       setLiveStats(prev => prev ? { ...prev, sandboxRuns: prev.sandboxRuns + 1 } : prev);
       setRunFlash(true);
       setTimeout(() => setRunFlash(false), 2200);
-      DatabaseService.logSandboxRun(user.id, sourceCode, data.cognitiveComplexity ?? 0, data.symbolTable ?? {})
+      const saved = sectionId === null
+        ? DatabaseService.logSandboxRun(user.id, sourceCode, data.cognitiveComplexity ?? 0, data.symbolTable ?? {})
+        : logSectionAnalysis(sectionId, crypto.randomUUID(), sourceCode, data.cognitiveComplexity ?? 0, data.symbolTable ?? {}).then(refreshSection);
+      saved
         .then(() => fetchLiveStats())
-        .catch(err => console.error('DB log failed:', err));
+        .catch(err => { console.error('DB log failed:', err); setResult(analysisFailureFromError(new Error(`Analysis completed, but the record could not be saved: ${err instanceof Error ? err.message : String(err)}`))); setActiveTab('logs'); });
     }
   };
 
@@ -703,7 +714,7 @@ int main() {
   return (
     <div className="app-container">
       <header className="app-header">
-        <div className="header-brand" role="button" tabIndex={0} onClick={() => navigate('/home')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('/home'); } }} title="Return to Dashboard" aria-label="CodeSense — return to dashboard">
+        <div className="header-brand" role="button" tabIndex={0} onClick={() => navigate(exitPath)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(exitPath); } }} title={isPreview ? 'Return to Homepage' : 'Return to Dashboard'} aria-label={exitLabel}>
           <span className="brand-icon">📦</span>
           <span className="brand-text">CodeSense</span>
         </div>
@@ -717,12 +728,12 @@ int main() {
             background: 'rgba(88,166,255,0.08)', border: '1px solid rgba(88,166,255,0.2)',
             fontSize: '10px', color: '#58a6ff', fontFamily: 'IBM Plex Mono, monospace', fontWeight: '700',
           }}>
-            🔬 FREE SANDBOX — No XP
+            🔬 {isPreview ? 'SANDBOX PREVIEW' : 'FREE SANDBOX'} — No XP
           </div>
-          <div className="sandbox-hud-wrap">
+          {!isPreview && <div className="sandbox-hud-wrap">
             <PlayerHUD user={user} isGuest={isGuest} liveStats={liveStats} runFlash={runFlash} />
-          </div>
-          <button className="exit-btn" onClick={() => navigate('/home')}>EXIT ⎋</button>
+          </div>}
+          <button className="exit-btn" data-testid="sandbox-exit" aria-label={isPreview ? 'Exit preview to homepage' : 'Exit to dashboard'} onClick={() => navigate(exitPath)}>EXIT ⎋</button>
         </div>
       </header>
 
@@ -842,13 +853,14 @@ int main() {
                 )}
                 <div className="tab-headers">
                   {TABS.map(({ id, label }) => (
-                    <button key={id} onClick={() => setActiveTab(id)} className={activeTab === id ? 'tab-link active' : 'tab-link'}>
+                    <button key={id} data-testid={`sandbox-tab-${id}`} onClick={() => setActiveTab(id)} className={activeTab === id ? 'tab-link active' : 'tab-link'}>
                       {label}
                     </button>
                   ))}
                   {result && (
                     <button
                       onClick={() => setTabFullscreen(true)}
+                      data-testid="sandbox-analysis-fullscreen"
                       title="View Fullscreen"
                       style={{
                         marginLeft: 'auto', marginRight: '8px', padding: '4px 10px', borderRadius: '6px',

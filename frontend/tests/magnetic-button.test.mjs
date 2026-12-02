@@ -129,3 +129,35 @@ test('the selected public-page buttons retain account, sign-in, and welcome navi
     await env.destroy()
   }
 })
+
+test('landing example controls and guest Sandbox entry work together', async () => {
+  const env = await createEnvironment()
+  let guestEntries = 0
+  const auth = { isAuthenticated: false, isGuest: false, user: null, continueAsGuest: () => { guestEntries += 1 } }
+  try {
+    await act(async () => env.root.render(React.createElement(MemoryRouter, null,
+      React.createElement(AuthContext.Provider, { value: auth },
+        React.createElement(Routes, null,
+          React.createElement(Route, { path: '/', element: React.createElement(LandingPage) }),
+          React.createElement(Route, { path: '/login', element: React.createElement('main', { 'data-testid': 'login-destination' }) }),
+          React.createElement(Route, { path: '/sandbox', element: React.createElement('main', { 'data-testid': 'sandbox-destination' }) }))))))
+    await env.click('landing-menu-toggle')
+    assert.equal(env.select('landing-menu-toggle').getAttribute('aria-expanded'), 'true')
+    await env.click('landing-nav-demo')
+    assert.equal(env.select('landing-menu-toggle').getAttribute('aria-expanded'), 'false')
+    await env.click('landing-demo-flow')
+    assert.equal(env.select('landing-demo-panel').dataset.view, 'flow')
+    await env.click('landing-demo-fix')
+    assert.equal(env.select('landing-demo-fix').getAttribute('aria-pressed'), 'true')
+    await env.click('landing-demo-source')
+    assert.match(env.select('landing-demo-panel').textContent, /divisor = 2/)
+    await env.click('landing-demo-feedback')
+    assert.equal(env.select('landing-demo-panel').dataset.view, 'feedback')
+    await env.click('landing-demo-fix')
+    assert.equal(env.select('landing-demo-fix').getAttribute('aria-pressed'), 'false')
+    await env.click('landing-try-sandbox')
+    assert.equal(guestEntries, 1)
+    assert.ok(env.select('sandbox-destination'))
+    assert.equal(env.select('login-destination'), null)
+  } finally { await env.destroy() }
+})

@@ -1,3 +1,5 @@
+import { learningProgressQuery } from '@/services/classrooms';
+import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 // Completing every quest in a phase unlocks the next; first_completed_at survives retakes.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -68,7 +70,10 @@ function hexToRgba(hex: string, alpha: number): string {
 
 export const CampaignPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user: accountUser } = useAuth();
+  const user = useLearningProfile(accountUser);
+  const { section } = useClassroom();
+  const sectionId = section?.id ?? null;
 
   const [visible,   setVisible]   = useState(false);
   const [progress,  setProgress]  = useState<Record<string, PhaseProgress>>(emptyProgress);
@@ -182,9 +187,7 @@ export const CampaignPage: React.FC = () => {
 
         const allIds = quests.map(q => q.id);
         const { data: mp, error: progressQueryError } = allIds.length
-          ? await supabase
-              .from('mission_progress')
-              .select('questid, first_completed_at')
+          ? await learningProgressQuery(sectionId, 'questid, first_completed_at')
               .eq('userid', user.id)
               .in('questid', allIds)
           : { data: [] as { questid: string; first_completed_at: string | null }[], error: null };
@@ -214,7 +217,7 @@ export const CampaignPage: React.FC = () => {
 
     fetchProgress();
     return () => { cancelled = true; };
-  }, [user?.id]);
+  }, [user?.id, sectionId]);
 
   const isLevelComplete = useCallback((phase: Phase): boolean => {
     const p = progress[phase] ?? { total: 0, finished: 0 };

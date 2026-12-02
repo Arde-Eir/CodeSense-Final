@@ -18,6 +18,7 @@ const items = [
   { id: 'maintenance', label: 'Maintenance', icon: 'ti ti-settings' },
   { id: 'announcements', label: 'Announcements', icon: 'ti ti-speakerphone' },
   { id: 'quests', label: 'Quest Builder', icon: 'ti ti-sword' },
+  { id: 'analyzer', label: 'Analyzer Studio', icon: 'ti ti-code' },
 ]
 
 async function createEnvironment() {
@@ -75,7 +76,7 @@ test('admin navigation opens, selects every section, dismisses, and returns to t
     await env.click('admin-menu-toggle')
     await act(async () => env.select('outside-navigation').dispatchEvent(new env.dom.window.MouseEvent('pointerdown', { bubbles: true })))
     assert.equal(env.select('admin-navigation').getAttribute('data-open'), 'false')
-    assert.equal(env.select('selected-section').textContent, 'quests')
+    assert.equal(env.select('selected-section').textContent, 'analyzer')
     await env.click('admin-menu-toggle')
     assert.equal(env.select('admin-return-home').getAttribute('href'), '/home')
     await env.click('admin-return-home')

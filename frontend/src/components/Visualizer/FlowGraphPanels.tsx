@@ -54,6 +54,7 @@ export const NodePalette: React.FC<{
             return (
               <button
                 key={type}
+                data-testid={`flow-add-${type}`}
                 onClick={() => onAddNode(type)}
                 title={`Add a ${label} node (${iso})`}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 58, background: 'rgba(255,255,255,0.02)', border: `1px solid ${color}33`, borderRadius: 8, padding: '9px 12px', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left' }}
@@ -574,6 +575,7 @@ export const GenerateCodePanel: React.FC<{
           )}
 
           <button
+            data-testid="flow-generate"
             onClick={handleGenerate}
             disabled={nodes.length === 0}
             title={hasErrors ? 'Fix the errors shown above before generating code' : 'Generate C++ code from the current flowchart'}
@@ -770,6 +772,7 @@ export const NodeEditor: React.FC<{
             </label>
             <input
               ref={labelRef}
+              data-testid="flow-node-label"
               value={label}
               onChange={e => setLabel(e.target.value)}
               placeholder={placeholder}
@@ -790,6 +793,7 @@ export const NodeEditor: React.FC<{
                 </span>
               </div>
               <textarea
+                data-testid="flow-node-instruction"
                 value={code}
                 onChange={e => setCode(e.target.value)}
                 placeholder={CODE_PLACEHOLDER[editState.type] ?? ''}
@@ -833,6 +837,7 @@ export const NodeEditor: React.FC<{
 
         <div style={{ display: 'flex', gap: 10, padding: '14px 20px', background: '#0d1117', borderTop: '1px solid #1e242c' }}>
           <button
+            data-testid="flow-node-save"
             onClick={handleSave}
             style={{ flex: 1, padding: '10px 16px', borderRadius: 8, border: 'none', background: `linear-gradient(135deg,${accent},${accent}aa)`, color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', letterSpacing: '0.5px', fontFamily: "'IBM Plex Mono', monospace", boxShadow: `0 4px 14px ${accent}44`, transition: 'all 0.15s' }}
             onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = `0 6px 20px ${accent}66`; }}

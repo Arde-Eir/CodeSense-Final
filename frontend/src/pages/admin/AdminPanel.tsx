@@ -28,6 +28,7 @@ import {
 import { AdminLiveSupport } from './AdminLiveSupport'
 import { LevelXpSettings } from './LevelXpSettings'
 import { AdminNavigation } from './AdminNavigation'
+import { AnalyzerStudio } from './AnalyzerStudio'
 import './AdminPanel.css'
 
 import {
@@ -63,6 +64,22 @@ import {
   type Tab,
 } from '@/admin/adminPanelModel'
 
+
+const QUEST_EDITOR_SECTIONS = [
+  { id: 'basic', label: 'Basic info and import' },
+  { id: 'material', label: 'Learning material' },
+  { id: 'objectives', label: 'Objectives' },
+  { id: 'hints', label: 'Hints' },
+  { id: 'activities', label: 'Activities' },
+] as const
+type QuestEditorSection = typeof QUEST_EDITOR_SECTIONS[number]['id']
+const QUEST_ACTIVITY_EDITORS = [
+  { key: 'act_mc', label: 'Multiple Choice', icon: '🔘' },
+  { key: 'act_drag', label: 'Drag & Drop', icon: '🎯' },
+  { key: 'act_balloon', label: 'Balloon Pop', icon: '🎈' },
+  { key: 'act_ordering', label: 'Ordering', icon: '📋' },
+  { key: 'act_codefill', label: 'Code Fill', icon: '💻' },
+] as const
 
 const loadAdminQuestDraft = (userId: string): { form: QuestFormState; replaceTarget: string | null; error: string | null } => {
   try {
@@ -138,6 +155,15 @@ export const AdminPanel: React.FC = () => {
   const [replaceTarget,  setReplaceTarget]  = useState(savedQuestDraft.replaceTarget)
   const [questSaving,    setQuestSaving]    = useState(false)
   const [questSubTab,    setQuestSubTab]    = useState<'create' | 'manage'>('create')
+  const [questEditorSection, setQuestEditorSection] = useState<QuestEditorSection>('basic')
+  const [questActivityEditor, setQuestActivityEditor] = useState<QuestActivityFlag>('act_mc')
+  const questEditorRef = useRef<HTMLDivElement>(null)
+  const navigateQuestEditor = (section: QuestEditorSection): void => {
+    const editor = questEditorRef.current
+    if (editor === null) throw new Error('The quest editor is not available for navigation.')
+    setQuestEditorSection(section)
+    editor.scrollIntoView({ block: 'start' })
+  }
   const [objectiveDraft, setObjectiveDraft] = useState('')
   const [lessonDraft,    setLessonDraft]    = useState('')
   const [hintDraft,      setHintDraft]      = useState('')
@@ -220,6 +246,7 @@ export const AdminPanel: React.FC = () => {
     setQuestLevelFilter(String(level))
     setCustomLevelDraft('')
     setQuestSubTab('create')
+    setQuestEditorSection('basic')
     showToast(`Level ${level} is ready. Add learning material and quests, then save.`)
   }
 
@@ -710,6 +737,8 @@ export const AdminPanel: React.FC = () => {
     setObjectiveDraft('')
     setLessonDraft('')
     setHintDraft('')
+    setQuestActivityEditor('act_mc')
+    navigateQuestEditor('basic')
   }
 
   const fixPopLanguage = async () => {
@@ -766,6 +795,7 @@ export const AdminPanel: React.FC = () => {
     if (!validation.ok) {
       showToast(validation.errors.slice(0, 3).join(' '), 'error')
       setAutoQuestResult({ kind: 'error', message: `Fix before saving: ${validation.errors.join(' ')}` })
+      navigateQuestEditor(questEditorSection)
       return
     }
     const phase = levelToPhase(questForm.level)
@@ -1021,6 +1051,7 @@ export const AdminPanel: React.FC = () => {
     })
     setReplaceTarget(q.id)
     setQuestSubTab('create')
+    setQuestEditorSection('basic')
     showToast(`Loaded "${q.title}" for editing`)
   }
 
@@ -1091,6 +1122,7 @@ export const AdminPanel: React.FC = () => {
     { id: 'maintenance',   icon: 'ti ti-settings',       label: 'Maintenance'   },
     { id: 'announcements', icon: 'ti ti-speakerphone',   label: 'Announcements' },
     { id: 'quests',        icon: 'ti ti-sword',          label: 'Quest Builder' },
+    { id: 'analyzer',      icon: 'ti ti-code',           label: 'Analyzer Studio' },
   ]
 
   return (
@@ -1161,6 +1193,7 @@ export const AdminPanel: React.FC = () => {
               {avatarError && tab === 'users' && <div className="alert alert-warning" role="alert">{avatarError}</div>}
 
               {tab === 'dashboard' && <AdminDashboardTab stats={stats} auditLogs={auditLogs} auditLoading={auditLoading} auditError={auditError} />}
+              {tab === 'analyzer' && user && <AnalyzerStudio key={user.id} userId={user.id} />}
 
               {tab === 'users' && (
                 <AdminUsersTab
@@ -1217,18 +1250,15 @@ export const AdminPanel: React.FC = () => {
                   </div>
 
                   {questSubTab === 'create' && (
-                    <>
-                    <nav className="admin-section-links" aria-label="Quest editor sections">
-                      <a href="#admin-quest-basic">Basic info</a>
-                      <a href="#admin-quest-material">Learning material</a>
-                      <a href="#admin-quest-objectives">Objectives</a>
-                      <a href="#admin-quest-hints">Hints</a>
-                      <a href="#admin-quest-activities">Activities</a>
-                      <a href="#admin-quest-save">Save quest</a>
-                    </nav>
+                    <div className="admin-quest-workspace" data-testid="quest-editor-workspace" ref={questEditorRef}>
+                    {autoQuestResult && (
+                      <div data-testid="quest-pdf-result" role={autoQuestResult.kind === 'error' ? 'alert' : 'status'} className={`alert ${autoQuestResult.kind === 'error' ? 'alert-danger' : 'alert-success'}`}>
+                        {autoQuestResult.message}
+                      </div>
+                    )}
                     <div className="row admin-builder-grid">
                       <div className="col-md-5">
-
+                        <section id="quest-editor-basic" data-testid="quest-editor-basic" hidden={questEditorSection !== 'basic'}>
                         <div className="card mb-3">
                           <div className="card-header">
                             <div>
@@ -1253,11 +1283,6 @@ export const AdminPanel: React.FC = () => {
                                   : 'Generated content replaces the current draft, but keeps level, XP, sort order, and active status.'}
                               </span>
                             </div>
-                            {autoQuestResult && (
-                              <div data-testid="quest-pdf-result" role={autoQuestResult.kind === 'error' ? 'alert' : 'status'} className={`alert ${autoQuestResult.kind === 'error' ? 'alert-danger' : 'alert-success'} py-2 mt-2 mb-0`} style={{ fontSize: '12px' }}>
-                                {autoQuestResult.message}
-                              </div>
-                            )}
                           </div>
                         </div>
 
@@ -1358,7 +1383,8 @@ export const AdminPanel: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="card mb-3">
+                        </section>
+                        <div className="card mb-3" id="quest-editor-material" data-testid="quest-editor-material" hidden={questEditorSection !== 'material'}>
                           <div className="card-header"><h3 id="admin-quest-material" className="card-title admin-builder-section">Learning Material</h3></div>
                           <div className="card-body">
                             <div className="mb-2">
@@ -1380,7 +1406,7 @@ export const AdminPanel: React.FC = () => {
                                 <span className="text-muted" style={{ fontSize: '11px', alignSelf: 'center' }}>Best for quick copy-paste from lesson notes.</span>
                               </div>
                             </div>
-                            <div className="d-flex justify-content-between align-items-center mb-1 admin-toolbar">
+                            <div className="d-flex justify-content-between align-items-center mb-1 admin-toolbar admin-theory-tools">
                               <label className="form-label mb-0" style={{ fontSize: '13px' }}>Theory Sections</label>
                               <div className="d-flex gap-1 flex-wrap justify-content-end">
                                 <button className="btn btn-xs btn-outline-primary" onClick={() => qSet({ theory_sections: [...questForm.theory_sections, newTheorySection('default', {})] })}>+ Text</button>
@@ -1448,7 +1474,7 @@ export const AdminPanel: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="card mb-3">
+                        <div className="card mb-3" id="quest-editor-objectives" data-testid="quest-editor-objectives" hidden={questEditorSection !== 'objectives'}>
                           <div className="card-header d-flex justify-content-between align-items-center">
                             <h3 id="admin-quest-objectives" className="card-title mb-0 admin-builder-section">Learning Objectives</h3>
                             <button className="btn btn-xs btn-outline-primary" onClick={() => qSet({ objectives: [...questForm.objectives, ''] })}>+ Add</button>
@@ -1475,7 +1501,7 @@ export const AdminPanel: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="card mb-3">
+                        <div className="card mb-3" id="quest-editor-hints" data-testid="quest-editor-hints" hidden={questEditorSection !== 'hints'}>
                           <div className="card-header d-flex justify-content-between align-items-center">
                             <h3 id="admin-quest-hints" className="card-title mb-0 admin-builder-section">Quest Hints</h3>
                             <button className="btn btn-xs btn-outline-primary" onClick={() => qSet({
@@ -1525,19 +1551,13 @@ export const AdminPanel: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="col-md-7">
+                      <div className="col-md-7" id="quest-editor-activities" data-testid="quest-editor-activities" hidden={questEditorSection !== 'activities'}>
 
                         <div className="card mb-3">
                           <div className="card-header"><h3 id="admin-quest-activities" className="card-title admin-builder-section">Activity Types</h3></div>
                           <div className="card-body">
                             <div className="row g-2 admin-form-grid">
-                              {([
-                                { key: 'act_mc',       label: 'Multiple Choice', icon: '🔘' },
-                                { key: 'act_drag',     label: 'Drag & Drop',     icon: '🎯' },
-                                { key: 'act_balloon',  label: 'Balloon Pop',     icon: '🎈' },
-                                { key: 'act_ordering', label: 'Ordering',        icon: '📋' },
-                                { key: 'act_codefill', label: 'Code Fill',       icon: '💻' },
-                              ] as const).map(act => (
+                              {QUEST_ACTIVITY_EDITORS.map(act => (
                                 <div key={act.key} className="col-auto">
                                   <label className="form-check form-check-inline">
                                     <input type="checkbox" className="form-check-input"
@@ -1551,7 +1571,10 @@ export const AdminPanel: React.FC = () => {
                           </div>
                         </div>
 
+                        {!questForm[questActivityEditor] && <p className="alert alert-info">Enable this activity above or choose another enabled activity to edit its questions.</p>}
+
                         {questForm.act_mc && (
+                          <div id="quest-activity-act_mc" hidden={questActivityEditor !== 'act_mc'}>
                           <div className="card mb-3">
                             <div className="card-header d-flex justify-content-between align-items-center">
                               <h3 className="card-title mb-0">Multiple Choice Questions</h3>
@@ -1559,7 +1582,7 @@ export const AdminPanel: React.FC = () => {
                                 mc_questions: [...questForm.mc_questions, { id: Date.now().toString(), question: '', options: ['', '', '', ''], correct: 0, explanation: '', hint: '' }]
                               })}>+ Add Q</button>
                             </div>
-                            <div className="card-body admin-activity-editor" style={{ maxHeight: '380px', overflowY: 'auto' }}>
+                            <div className="card-body admin-activity-editor">
                               {questForm.mc_questions.map((q, qi) => (
                                 <div key={q.id} className="border rounded p-2 mb-2" style={{ fontSize: '12px' }}>
                                   <div className="d-flex justify-content-between mb-1">
@@ -1589,15 +1612,17 @@ export const AdminPanel: React.FC = () => {
                               {questForm.mc_questions.length === 0 && <div className="text-muted" style={{ fontSize: '12px' }}>No questions yet</div>}
                             </div>
                           </div>
+                          </div>
                         )}
 
                         {questForm.act_drag && (
+                          <div id="quest-activity-act_drag" hidden={questActivityEditor !== 'act_drag'}>
                           <div className="card mb-3">
                             <div className="card-header d-flex justify-content-between align-items-center">
                               <h3 className="card-title mb-0">🎯 Drag & Drop Problems</h3>
                               <button className="btn btn-xs btn-outline-primary" onClick={() => qSet({ drag_problems: [...questForm.drag_problems, newDragProblem()] })}>+ Add Problem</button>
                             </div>
-                            <div className="card-body admin-activity-editor" style={{ maxHeight: '500px', overflowY: 'auto' }}>
+                            <div className="card-body admin-activity-editor">
                               {questForm.drag_problems.map((prob, pi) => (
                                 <div key={prob.id} className="border rounded p-2 mb-3" style={{ background: '#f8fafc' }}>
                                   <div className="d-flex justify-content-between align-items-center mb-2">
@@ -1663,9 +1688,11 @@ export const AdminPanel: React.FC = () => {
                               ))}
                             </div>
                           </div>
+                          </div>
                         )}
 
                         {questForm.act_balloon && (
+                          <div id="quest-activity-act_balloon" hidden={questActivityEditor !== 'act_balloon'}>
                           <div className="card mb-3">
                             <div className="card-header d-flex justify-content-between align-items-center">
                               <h3 className="card-title mb-0">🎈 Balloon Pop Questions</h3>
@@ -1673,7 +1700,7 @@ export const AdminPanel: React.FC = () => {
                                 balloon_questions: [...questForm.balloon_questions, { id: Date.now().toString(), question: '', options: ['', '', '', ''], correct: 0, correctAnswers: [0], explanation: '', hint: '' }]
                               })}>+ Add Q</button>
                             </div>
-                            <div className="card-body admin-activity-editor" style={{ maxHeight: '380px', overflowY: 'auto' }}>
+                            <div className="card-body admin-activity-editor">
                               <div className="text-muted mb-2" style={{ fontSize: '11px' }}>Add 3-4 balloon labels, then tick every correct answer. Players must pop all correct balloons for that question. Keep option text short (under 25 chars).</div>
                               {questForm.balloon_questions.map((bq, qi) => (
                                 <div key={bq.id} className="border rounded p-2 mb-2" style={{ fontSize: '12px' }}>
@@ -1713,15 +1740,17 @@ export const AdminPanel: React.FC = () => {
                               {questForm.balloon_questions.length === 0 && <div className="text-muted" style={{ fontSize: '12px' }}>No questions yet</div>}
                             </div>
                           </div>
+                          </div>
                         )}
 
                         {questForm.act_ordering && (
+                          <div id="quest-activity-act_ordering" hidden={questActivityEditor !== 'act_ordering'}>
                           <div className="card mb-3">
                             <div className="card-header d-flex justify-content-between align-items-center">
                               <h3 className="card-title mb-0">📋 Ordering Problems</h3>
                               <button className="btn btn-xs btn-outline-primary" onClick={() => qSet({ ordering_problems: [...questForm.ordering_problems, newOrderProblem()] })}>+ Add Problem</button>
                             </div>
-                            <div className="card-body admin-activity-editor" style={{ maxHeight: '500px', overflowY: 'auto' }}>
+                            <div className="card-body admin-activity-editor">
                               <div className="text-muted mb-2" style={{ fontSize: '11px' }}>Add items in the correct order — top = first. Each problem has its own question.</div>
                               {questForm.ordering_problems.map((prob, pi) => (
                                 <div key={prob.id} className="border rounded p-2 mb-3" style={{ background: '#f8fafc' }}>
@@ -1760,9 +1789,11 @@ export const AdminPanel: React.FC = () => {
                               ))}
                             </div>
                           </div>
+                          </div>
                         )}
 
                         {questForm.act_codefill && (
+                          <div id="quest-activity-act_codefill" hidden={questActivityEditor !== 'act_codefill'}>
                           <div className="card mb-3">
                             <div className="card-header d-flex justify-content-between align-items-center">
                               <h3 className="card-title mb-0">Code Fill Items</h3>
@@ -1799,10 +1830,24 @@ export const AdminPanel: React.FC = () => {
                               {questForm.code_fill_items.length === 0 && <div className="text-muted" style={{ fontSize: '12px' }}>No items yet</div>}
                             </div>
                           </div>
+                          </div>
                         )}
-
-                        <div className="card admin-builder-section" id="admin-quest-save">
+                      </div>
+                    </div>
+                        <div className="card admin-builder-section admin-quest-tools" id="admin-quest-save" data-testid="quest-editor-tools">
                           <div className="card-body">
+                            <nav className="admin-section-links" aria-label="Quest editor sections">
+                              {QUEST_EDITOR_SECTIONS.map(section => <button type="button" key={section.id}
+                                data-testid={`quest-editor-open-${section.id}`} aria-pressed={questEditorSection === section.id}
+                                aria-controls={`quest-editor-${section.id}`} className={`btn ${questEditorSection === section.id ? 'btn-primary' : 'btn-outline-secondary'}`}
+                                onClick={() => navigateQuestEditor(section.id)}>{section.label}</button>)}
+                            </nav>
+                            <label className="admin-quest-section-select" htmlFor="quest-editor-section-select">Editing area
+                              <select id="quest-editor-section-select" data-testid="quest-editor-section-select" className="form-select"
+                                value={questEditorSection} onChange={event => navigateQuestEditor(event.target.value as QuestEditorSection)}>
+                                {QUEST_EDITOR_SECTIONS.map(section => <option key={section.id} value={section.id}>{section.label}</option>)}
+                              </select>
+                            </label>
                             {replaceTarget === null && (
                               <div className="alert alert-warning" role="alert">
                                 This restored draft has no saved editing target. Select the original quest below to update it, or confirm saving it as a new quest.
@@ -1815,23 +1860,33 @@ export const AdminPanel: React.FC = () => {
                               </div>
                             )}
                             <div className="d-flex gap-2 align-items-center flex-wrap admin-builder-actions">
+                              {questEditorSection === 'activities' && <label className="admin-quest-activity-select" htmlFor="quest-editor-activity-select">Activity
+                                <select id="quest-editor-activity-select" data-testid="quest-editor-activity-select" className="form-select"
+                                  value={questActivityEditor} onChange={event => {
+                                    setQuestActivityEditor(event.target.value as QuestActivityFlag)
+                                    navigateQuestEditor('activities')
+                                  }}>
+                                  {QUEST_ACTIVITY_EDITORS.map(activity => <option key={activity.key} value={activity.key} disabled={!questForm[activity.key]}>{activity.label}</option>)}
+                                </select>
+                              </label>}
                               {replaceTarget ? (
-                                <button className="btn btn-warning" disabled={questSaving || !questForm.title.trim()}
+                                <button data-testid="quest-editor-save" className="btn btn-warning" disabled={questSaving || !questForm.title.trim()}
                                   onClick={() => {
                                     if (window.confirm(`Update "${existingQuests.find(q => q.id === replaceTarget)?.title}"?`)) saveQuest(replaceTarget)
                                   }}>
                                   {questSaving ? 'Saving…' : '✓ Update Quest'}
                                 </button>
                               ) : (
-                                <button className="btn btn-primary" disabled={questSaving || !questForm.title.trim()} onClick={() => {
+                                <button data-testid="quest-editor-save" className="btn btn-primary" disabled={questSaving || !questForm.title.trim()} onClick={() => {
                                   if (replaceTarget === null && !window.confirm('This draft has no saved editing target. Create a new quest? Cancel and select the original quest if you intended to update it.')) return
                                   saveQuest()
                                 }}>
                                   {questSaving ? 'Saving…' : '✓ Save as New Quest'}
                                 </button>
                               )}
+                              <details className="admin-load-quest-tools"><summary>Load an existing quest</summary>
                               <div className="d-flex gap-1 align-items-center admin-load-quest">
-                                <select className="form-select form-select-sm" style={{ width: '220px' }} value={replaceTarget ?? ''}
+                                <select data-testid="quest-editor-load-existing" aria-label="Existing quest to load" className="form-select form-select-sm" style={{ width: '220px' }} value={replaceTarget ?? ''}
                                   onChange={e => setReplaceTarget(e.target.value)}>
                                   <option value="">— Or load existing to edit —</option>
                                   {existingQuests.filter(q => q.level === questForm.level).map(q => (
@@ -1847,13 +1902,12 @@ export const AdminPanel: React.FC = () => {
                                   </button>
                                 )}
                               </div>
-                              <button className="btn btn-ghost-secondary ms-auto" onClick={resetQuestForm}>Reset</button>
+                              </details>
+                              <button data-testid="quest-editor-reset" className="btn btn-ghost-secondary ms-auto" onClick={resetQuestForm}>Reset</button>
                             </div>
                           </div>
                         </div>
-                      </div>
                     </div>
-                    </>
                   )}
 
                   {questSubTab === 'manage' && (

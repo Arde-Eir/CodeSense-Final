@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FC, type RefObject } from 'react'
 import { useAuth } from './AuthContext'
+import { useLocation } from 'react-router-dom'
 import { OnboardingWalkthrough, ONBOARD_ACTIVE_KEY, ONBOARD_KEY, ONBOARD_STEP_KEY, ONBOARD_VIEW_KEY } from './OnboardingWalkthrough'
 
 interface TourSession { key: number; visible: boolean; error: string | null }
@@ -17,6 +18,7 @@ const readInitialSession = (): TourSession => {
 /** Keep the tour session outside Routes while respecting the current account access. */
 export const TourController: FC<{ backgroundRef: RefObject<HTMLDivElement | null> }> = ({ backgroundRef }) => {
   const { user, isGuest, isAdmin } = useAuth()
+  const preview = useLocation().pathname === '/sandbox/preview'
   const userId = user?.id
   const [session, setSession] = useState<TourSession>(readInitialSession)
   const showStartError = useCallback((error: Error): void => {
@@ -24,7 +26,7 @@ export const TourController: FC<{ backgroundRef: RefObject<HTMLDivElement | null
   }, [])
 
   useEffect(() => {
-    if (!userId && !isGuest) return
+    if (preview || (!userId && !isGuest)) return
     let active: boolean
     try {
       active = localStorage.getItem(ONBOARD_ACTIVE_KEY) === 'true'
@@ -49,11 +51,11 @@ export const TourController: FC<{ backgroundRef: RefObject<HTMLDivElement | null
       }
     }, active ? 0 : 800)
     return () => clearTimeout(timer)
-  }, [userId, isGuest, showStartError])
+  }, [userId, isGuest, preview, showStartError])
 
   useEffect(() => {
     const replay = (): void => {
-      if (!userId && !isGuest) return
+      if (preview || (!userId && !isGuest)) return
       try {
         localStorage.setItem(ONBOARD_STEP_KEY, '0')
         localStorage.setItem(ONBOARD_VIEW_KEY, 'guide')
@@ -66,9 +68,9 @@ export const TourController: FC<{ backgroundRef: RefObject<HTMLDivElement | null
     }
     window.addEventListener('cs-replay-tour', replay)
     return () => window.removeEventListener('cs-replay-tour', replay)
-  }, [userId, isGuest, showStartError])
+  }, [userId, isGuest, preview, showStartError])
 
-  if (!session.visible || (!userId && !isGuest)) return null
+  if (preview || !session.visible || (!userId && !isGuest)) return null
   return <OnboardingWalkthrough key={session.key} isAdmin={isAdmin} isGuest={isGuest}
     backgroundRef={backgroundRef} startError={session.error}
     onFinish={() => setSession(previous => ({ ...previous, visible: false }))} />

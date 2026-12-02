@@ -1,3 +1,5 @@
+import { readSectionStandings, learningProgressQuery, learningReportsQuery, learningProfileQuery } from '@/services/classrooms';
+import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
@@ -285,7 +287,10 @@ function uniqueCompletedQuestCount(missions: MissionProgress[]): number {
 
 export const ProgressPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user: accountUser } = useAuth();
+  const user = useLearningProfile(accountUser);
+  const { section } = useClassroom();
+  const sectionId = section?.id ?? null;
   const [stats, setStats] = useState<FullStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -351,16 +356,11 @@ export const ProgressPage: React.FC = () => {
     try {
       setLoadError(null)
       const [profileRes, reportsRes, missionsRes, questsRes] = await Promise.all([
-        supabase
-          .from('users').select('totalxp, sandbox_runs')
+        learningProfileQuery(sectionId, 'totalxp, sandbox_runs')
           .eq('id', user.id).single(),
-        supabase
-          .from('reports')
-          .select('id, type, sourcecode, mode_context, cognitive_complexity, createdat')
+        learningReportsQuery(sectionId, 'id, type, sourcecode, mode_context, cognitive_complexity, createdat')
           .eq('userid', user.id).order('createdat', { ascending: false }),
-        supabase
-          .from('mission_progress')
-          .select('id, questid, status, attempts, hintsused, completedat, first_completed_at, updatedat, xp_gained')
+        learningProgressQuery(sectionId, 'id, questid, status, attempts, hintsused, completedat, first_completed_at, updatedat, xp_gained')
           .eq('userid', user.id).order('updatedat', { ascending: false }),
         supabase
           .from('quests')
@@ -401,7 +401,8 @@ export const ProgressPage: React.FC = () => {
         if (phase && phase in phaseTotals) phaseTotals[phase]++
       }
 
-      const { count: higherRanks, error: rankError } = await supabase
+      const standings = sectionId === null ? null : await readSectionStandings(sectionId, 0, '');
+      const { count: higherRanks, error: rankError } = sectionId !== null ? { count: null, error: null } : await supabase
         .from('player_profiles').select('id', { count: 'exact', head: true })
         .eq('isactive', true).eq('is_banned', false).gt('totalxp', profile?.totalxp ?? 0)
       if (rankError) throw rankError
@@ -427,7 +428,7 @@ export const ProgressPage: React.FC = () => {
         xpToNextLevel: getXPToNextLevel(totalXP),
         reports,
         missions,
-        leaderboardRank: (higherRanks ?? 0) + 1
+        leaderboardRank: sectionId === null ? (higherRanks ?? 0) + 1 : standings!.myRank
       })
     } catch (error) {
       console.error('Failed to fetch progress:', error)
@@ -436,7 +437,7 @@ export const ProgressPage: React.FC = () => {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [user])
+  }, [user, sectionId])
 
   useEffect(() => {
     if (!user) { navigate('/login'); return }
@@ -444,7 +445,7 @@ export const ProgressPage: React.FC = () => {
   }, [fetchAll, navigate, user])
 
   useEffect(() => {
-    if (!user) return
+    if (!user || sectionId !== null) return
 
     const scheduleRefresh = () => {
       if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current)
@@ -468,7 +469,7 @@ export const ProgressPage: React.FC = () => {
       }
       supabase.removeChannel(channel)
     }
-  }, [fetchAll, user])
+  }, [fetchAll, user, sectionId])
 
   if (loading) {
     return (

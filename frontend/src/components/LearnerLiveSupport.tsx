@@ -11,7 +11,7 @@ import {
 import { connectSupportPublisher, type SupportPublisher } from '@/services/supportConnection'
 import { assertSupportVideoCapture } from '@/services/supportVideo'
 import { appendSupportChatMessage, type SupportChatMessage } from '@/services/supportProtocol'
-import { SupportChat } from './SupportChat'
+import { LearnerSupportChat } from './SupportChat'
 
 export const LearnerLiveSupport: React.FC = () => {
   const { user, isGuest, isAdmin } = useAuth()
@@ -244,7 +244,7 @@ export const LearnerLiveSupport: React.FC = () => {
         <strong>Live help with {session.adminName}</strong>
         <p style={{ margin: '8px 0' }}>This tab is being shared. The orange cursor shows the administrator’s actions.</p>
         <button type="button" data-testid="learner-stop-live-help" disabled={busy} onClick={() => { void stop() }}>Stop sharing and control</button>
-        <SupportChat key={session.id} id="learner-support-chat" peerName={session.adminName} userId={session.learnerId}
+        <LearnerSupportChat key={session.id} id="learner-support-chat" peerName={session.adminName} userId={session.learnerId}
           messages={messages} disabled={busy} onSend={sendChat} />
       </>}
       {error && <p role="alert" style={{ margin: '8px 0', color: '#fca5a5' }}>{error}</p>}

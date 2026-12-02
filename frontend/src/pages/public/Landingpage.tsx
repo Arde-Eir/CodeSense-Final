@@ -1,186 +1,118 @@
-import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/components/AuthContext';
-import { MagneticButton } from '@/components/MagneticButton';
+import { useEffect, useState, type ReactElement } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/components/AuthContext'
+import { MagneticButton } from '@/components/MagneticButton'
+import { LandingDemo, LandingHeroPreview } from './LandingPreview'
+import './Landingpage.css'
 
-export const LandingPage: React.FC = () => {
-  const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+const navigation = [
+  { id: 'demo', label: 'Demo' }, { id: 'sandbox', label: 'Sandbox' },
+  { id: 'campaign', label: 'Campaign' }, { id: 'classrooms', label: 'Classrooms' },
+  { id: 'questions', label: 'Questions' },
+] as const
+
+const questions = [
+  { title: 'Do I need an account?', answer: 'You can explore the Sandbox as a guest. Create an account to save your learning progress, complete campaign quests and join your professor’s section.' },
+  { title: 'Does CodeSense compile or run my C++?', answer: 'CodeSense analyzes supported source code without running a native executable. Its tokens, syntax tree, control-flow graph and findings help you reason about your program.' },
+  { title: 'What C++ can I use?', answer: 'CodeSense focuses on a supported procedural teaching subset, including variables, conditions, loops, functions and selected array and pointer patterns. It is not a full C++ compiler. OOP, templates and other unsupported features require further analyzer development.' },
+  { title: 'How do classroom sections work?', answer: 'When classrooms are enabled, your professor shares an invitation code. Each section has separate campaign progress, XP, saved analyses and standings. Personal practice keeps its own records and global leaderboard.' },
+  { title: 'Can a professor customize the lessons?', answer: 'Authorized administrators can edit lessons and activities in Quest Builder. Professors can manage their own sections after receiving professor access. Analyzer Studio, when enabled, lets administrators test compatible grammar revisions; new semantic capabilities still require development.' },
+] as const
+
+export function LandingPage(): ReactElement {
+  const navigate = useNavigate()
+  const { isAuthenticated, isGuest, continueAsGuest } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
-    if (isAuthenticated) navigate('/home', { replace: true });
-  }, [isAuthenticated, navigate]);
+    if (isAuthenticated) navigate('/home', { replace: true })
+  }, [isAuthenticated, navigate])
 
-  // Override layout.css overflow:hidden so page can scroll
   useEffect(() => {
-    const els = [
-      document.documentElement,
-      document.body,
-      document.getElementById('root')
-    ]
-    els.forEach(el => {
-      if (el) {
-        el.style.overflow = 'auto'
-        el.style.height = 'auto'
-        el.style.minHeight = '100%'
-      }
+    const elements = [document.documentElement, document.body, document.getElementById('root')]
+    const saved = elements.map(element => element === null ? null : {
+      element, overflow: element.style.overflow, height: element.style.height, minHeight: element.style.minHeight,
     })
+    for (const entry of saved) {
+      if (entry === null) continue
+      entry.element.style.overflow = entry.element === document.documentElement ? 'auto' : 'visible'
+      entry.element.style.height = 'auto'
+      entry.element.style.minHeight = '100%'
+    }
     return () => {
-      els.forEach(el => {
-        if (el) {
-          el.style.overflow = ''
-          el.style.height = ''
-          el.style.minHeight = ''
-        }
-      })
+      for (const entry of saved) {
+        if (entry === null) continue
+        entry.element.style.overflow = entry.overflow
+        entry.element.style.height = entry.height
+        entry.element.style.minHeight = entry.minHeight
+      }
     }
   }, [])
 
-  return (
-    <>
-      <style>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-16px); }
-        }
-        @keyframes fadeUp {
-          from { opacity: 0; transform: translateY(24px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .landing-root {
-          width: 100%;
-          min-height: 100vh;
-          background: linear-gradient(135deg, #0d1117 0%, #1a1f2e 100%);
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          padding: 60px 24px;
-          position: relative;
-          overflow-x: hidden;
-          font-family: 'IBM Plex Sans', system-ui, sans-serif;
-          box-sizing: border-box;
-        }
-        .landing-content {
-          max-width: 860px;
-          width: 100%;
-          text-align: center;
-          animation: fadeUp 0.7s ease both;
-          position: relative;
-          z-index: 1;
-        }
-        .landing-card {
-          background: rgba(22,27,34,0.85);
-          border: 1px solid #21262d;
-          border-radius: 14px;
-          padding: 28px 20px;
-          transition: all 0.25s ease;
-        }
-        .landing-card:hover {
-          transform: translateY(-5px);
-          border-color: rgba(76,175,80,0.4);
-          background: rgba(22,27,34,0.95);
-        }
-        .cta-primary {
-          padding: 15px 44px;
-          background: linear-gradient(135deg, #4caf50, #2d7a2d);
-          color: white; border: none; border-radius: 12px;
-          font-size: 16px; font-weight: 700; cursor: pointer;
-          box-shadow: 0 4px 20px rgba(76,175,80,0.3);
-          transition: all 0.2s ease;
-        }
-        .cta-primary:hover { transform: scale(1.04); box-shadow: 0 8px 28px rgba(76,175,80,0.45); }
-        .cta-secondary {
-          padding: 15px 44px; background: transparent;
-          color: #64b5f6; border: 2px solid #64b5f6;
-          border-radius: 12px; font-size: 16px; font-weight: 700;
-          cursor: pointer; transition: all 0.2s ease;
-        }
-        .cta-secondary:hover { background: rgba(100,181,246,0.1); transform: scale(1.04); }
-        .guest-btn {
-          padding: 11px 36px; background: transparent;
-          color: #8b949e; border: 1px solid #30363d;
-          border-radius: 8px; font-size: 14px; font-weight: 600;
-          cursor: pointer; transition: all 0.2s ease;
-        }
-        .guest-btn:hover { background: rgba(139,148,158,0.12); border-color: #8b949e; color: #e6edf3; }
-        .feature-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 16px;
-          margin-bottom: 36px;
-        }
-        @media (max-width: 1024px) and (min-width: 769px) {
-          .feature-grid { grid-template-columns: repeat(2, 1fr); }
-        }
-        @media (max-width: 768px) {
-          .landing-root { padding: 40px 16px; }
-          .feature-grid { grid-template-columns: 1fr; gap: 12px; margin-bottom: 28px; }
-          .cta-row { flex-direction: column; align-items: stretch !important; }
-          .cta-primary, .cta-secondary {
-            padding: 16px 20px;
-            font-size: 15px;
-            min-height: 52px;
-            width: 100%;
-          }
-          .landing-card { padding: 22px 16px; }
-        }
-      `}</style>
+  const openSandbox = (): void => {
+    if (!isAuthenticated && !isGuest) continueAsGuest()
+    navigate('/sandbox')
+  }
 
-      <div className="landing-root">
-
-        <div style={{ position: 'absolute', top: '12%', left: '6%', fontSize: '110px', opacity: 0.04, animation: 'float 6s ease-in-out infinite', pointerEvents: 'none', userSelect: 'none' }}>💻</div>
-        <div style={{ position: 'absolute', bottom: '12%', right: '6%', fontSize: '90px', opacity: 0.04, animation: 'float 8s ease-in-out infinite reverse', pointerEvents: 'none', userSelect: 'none' }}>🧠</div>
-        <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '700px', height: '700px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(76,175,80,0.05) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
-        <div className="landing-content">
-
-          <div style={{ fontSize: '72px', marginBottom: '16px', display: 'inline-block', animation: 'float 3s ease-in-out infinite' }}>🧠</div>
-
-          <h1 style={{
-            fontSize: 'clamp(36px, 5.5vw, 62px)', fontWeight: '800',
-            marginBottom: '16px', letterSpacing: '-1px',
-            background: 'linear-gradient(135deg, #64b5f6 0%, #4caf50 100%)',
-            WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-            lineHeight: 1.1
-          }}>
-            CodeSense
-          </h1>
-
-          <p style={{
-            color: '#8b949e', fontSize: 'clamp(14px, 1.8vw, 18px)',
-            lineHeight: 1.75, maxWidth: '560px', margin: '0 auto 44px'
-          }}>
-            Learn C++ security and best practices through interactive code analysis.{' '}
-            Master safe coding with real-time feedback.
-          </p>
-
-          <div className="feature-grid">
-            {[
-              { icon: '🔬', title: 'Sandbox Mode', desc: 'Experiment freely with code analysis' },
-              { icon: '🎯', title: 'Campaign Mode', desc: 'Complete missions and level up' },
-              { icon: '📊', title: 'Track Progress', desc: 'Monitor your learning journey' },
-            ].map(f => (
-              <div key={f.title} className="landing-card">
-                <div style={{ fontSize: '36px', marginBottom: '14px' }}>{f.icon}</div>
-                <h3 style={{ color: '#e6edf3', fontSize: '15px', fontWeight: '700', marginBottom: '8px', margin: '0 0 8px' }}>{f.title}</h3>
-                <p style={{ color: '#8b949e', fontSize: '13px', lineHeight: 1.5, margin: 0 }}>{f.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="cta-row" style={{ display: 'flex', gap: '14px', justifyContent: 'center', marginBottom: '28px', flexWrap: 'wrap' }}>
-            <MagneticButton faceClassName="cta-primary" data-testid="landing-create-account" onClick={() => navigate('/signup')}>
-              Create an Account
-            </MagneticButton>
-            <MagneticButton faceClassName="cta-secondary" data-testid="landing-sign-in" onClick={() => navigate('/login')}>
-              Sign In
-            </MagneticButton>
-          </div>
-
-
+  return <div className="cs-landing" data-testid="landing-page">
+    <a className="cs-skip-link" href="#cs-main">Skip to content</a>
+    <header className="cs-header" onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false) }}>
+      <div className="cs-wrap cs-header-inner">
+        <a className="cs-brand" href="#cs-top" aria-label="CodeSense home"><span className="cs-brand-mark"><img src="/CodeSense.png" alt="" width="72" height="72" /></span>CodeSense</a>
+        <nav id="cs-main-navigation" className="cs-navigation" data-open={menuOpen} aria-label="Main navigation">
+          {navigation.map(item => <a key={item.id} data-testid={`landing-nav-${item.id}`} href={`#cs-${item.id}`} onClick={() => setMenuOpen(false)}>{item.label}</a>)}
+        </nav>
+        <div className="cs-header-actions">
+          <MagneticButton faceClassName="cs-text-button" data-testid="landing-sign-in" onClick={() => navigate('/login')}>Sign in</MagneticButton>
+          <button className="cs-button cs-button-primary cs-header-try" type="button" onClick={openSandbox}>Try the Sandbox <span aria-hidden="true">↗</span></button>
         </div>
+        <button className="cs-menu-button" type="button" data-testid="landing-menu-toggle" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="cs-main-navigation" onClick={() => setMenuOpen(previous => !previous)}><span aria-hidden="true">{menuOpen ? '✕' : '☰'}</span></button>
       </div>
-    </>
-  );
-};
+    </header>
+
+    <main id="cs-main">
+      <section className="cs-hero cs-wrap" id="cs-top" aria-labelledby="cs-hero-title">
+        <div className="cs-hero-copy">
+          <p className="cs-eyebrow"><span /> C++ learning, made visible</p>
+          <h1 id="cs-hero-title">Make sense<br />of your<br /><em>C++ code.</em></h1>
+          <p>See the logic behind every line. Explore your code, understand its risks, and build your skills one quest at a time.</p>
+          <a className="cs-inline-link" href="#cs-demo">Take a closer look <span aria-hidden="true">↓</span></a>
+        </div>
+        <LandingHeroPreview />
+        <div className="cs-hero-action">
+          <MagneticButton data-testid="landing-try-sandbox" faceClassName="cs-button cs-button-primary" onClick={openSandbox}>Try the Sandbox <span aria-hidden="true">↗</span></MagneticButton>
+          <span>No account needed to explore.</span>
+        </div>
+      </section>
+
+      <section className="cs-section cs-section-raised" id="cs-demo" aria-labelledby="cs-demo-title"><div className="cs-wrap">
+        <div className="cs-section-heading"><div><p className="cs-eyebrow">01 / See the logic</p><h2 id="cs-demo-title">A small change.<br />A clearer understanding.</h2></div><p>Follow a simple C++ example from source to finding. Switch the views, inspect the problem, then reveal the fix.</p></div>
+        <LandingDemo />
+      </div></section>
+
+      <section className="cs-section cs-wrap" id="cs-sandbox" aria-labelledby="cs-sandbox-title">
+        <div className="cs-section-heading"><div><p className="cs-eyebrow">02 / Your coding workspace</p><h2 id="cs-sandbox-title">Code, flow and feedback.<br /><span>One connected workspace.</span></h2></div><div><p>Write supported C++, build a flowchart, or inspect how your program is structured. Find the reason behind a warning before changing the code.</p><button className="cs-inline-link" type="button" onClick={openSandbox}>Explore the Sandbox <span aria-hidden="true">↗</span></button></div></div>
+        <div className="cs-feature-grid">
+          <article className="cs-feature"><div className="cs-feature-visual cs-tokens" aria-hidden="true"><span>int</span><span>total</span><span>=</span><span>12</span><span>;</span><span>return</span><span>total</span><span>;</span></div><p className="cs-eyebrow">Understand the structure</p><h3>Look beneath the source.</h3><p>Explore tokens and the syntax tree to see how your program’s statements fit together.</p></article>
+          <article className="cs-feature"><div className="cs-feature-visual cs-mini-flow" aria-hidden="true"><span>Start</span><i>↓</i><span>Check condition</span><i>↙ &nbsp; ↘</i><div><span>True</span><span>False</span></div></div><p className="cs-eyebrow">Follow the decisions</p><h3>Give your logic a shape.</h3><p>Read the control-flow graph, or start with a diagram and generate supported C++.</p></article>
+          <article className="cs-feature"><div className="cs-feature-visual cs-finding-preview" aria-hidden="true"><span className="cs-status-warning">! &nbsp; Review this operation</span><code>total / divisor</code><span>Could the divisor be zero?</span></div><p className="cs-eyebrow">Learn from the findings</p><h3>Understand the why.</h3><p>Use line-based diagnostics, explanations and symbolic feedback to review your code.</p></article>
+        </div>
+      </section>
+
+      <section className="cs-section cs-section-raised" id="cs-campaign" aria-labelledby="cs-campaign-title"><div className="cs-wrap cs-split">
+        <div><p className="cs-eyebrow">03 / Practice with a purpose</p><h2 id="cs-campaign-title">Turn the next concept<br />into your next quest.</h2><p className="cs-section-copy">Move from reading to doing. Work through lessons and hands-on activities, use a hint when you need one, and build a record of what you’ve learned.</p><ol className="cs-steps"><li><span>01</span><div><h3>Learn the concept</h3><p>Read focused lessons and C++ examples.</p></div></li><li><span>02</span><div><h3>Put it into practice</h3><p>Try quizzes, matching, ordering, code fill and balloon activities.</p></div></li><li><span>03</span><div><h3>See your progress</h3><p>Complete quests, earn XP and review your saved work.</p></div></li></ol><MagneticButton data-testid="landing-create-account" faceClassName="cs-button cs-button-primary" onClick={() => navigate('/signup')}>Create an Account <span aria-hidden="true">↗</span></MagneticButton></div>
+        <div className="cs-campaign-preview" aria-label="Illustrative campaign preview"><div className="cs-window-bar"><span className="cs-window-dots">● ● ●</span><span>YOUR LEARNING PATH</span><span>Example</span></div><div className="cs-campaign-inner"><span className="cs-pill">C++ fundamentals</span><h3>Small steps.<br />Stronger foundations.</h3>{[{ number: '01', title: 'Variables & expressions', status: 'Start here' }, { number: '02', title: 'Conditions & loops', status: 'Keep exploring' }, { number: '03', title: 'Functions & arrays', status: 'Build on what you know' }].map(item => <div className="cs-quest-preview" key={item.number}><span>{item.number}</span><div><strong>{item.title}</strong><small>{item.status}</small></div><span aria-hidden="true">↗</span></div>)}<p className="cs-preview-note">Illustrative learning path. Available lessons depend on the configured curriculum.</p></div></div>
+      </div></section>
+
+      <section className="cs-section cs-wrap cs-split" id="cs-classrooms" aria-labelledby="cs-classrooms-title">
+        <div className="cs-classroom-preview" aria-label="Illustrative classroom workspace"><div className="cs-window-bar"><span className="cs-window-dots">● ● ●</span><span>SECTION WORKSPACE</span><span>Example</span></div><div className="cs-classroom-inner"><div className="cs-section-badge">CS</div><h3>Your class.<br />Its own learning space.</h3><div className="cs-workspace-row"><span>Campaign progress</span><strong>Fresh for this section</strong></div><div className="cs-workspace-row"><span>Leaderboard</span><strong>Section students</strong></div><div className="cs-workspace-row"><span>Earlier terms</span><strong>Records preserved</strong></div><div className="cs-workspace-footer"><span className="cs-status-dot" /> Personal practice stays separate</div></div></div>
+        <div><p className="cs-eyebrow">04 / Built for the classroom</p><h2 id="cs-classrooms-title">A new section.<br />A fresh start.</h2><p className="cs-section-copy">Give each class or semester its own progress, XP and standings. Keep earlier records available when a new group begins.</p><ul className="cs-check-list"><li>Join with your professor’s invitation code.</li><li>Learn with your section’s own leaderboard.</li><li>Return to personal practice whenever you need.</li><li>Professors review authorized student records.</li></ul><p className="cs-preview-note">Classroom workspaces require the classroom feature to be enabled. Professor access is assigned separately.</p><Link className="cs-inline-link" to="/manual">Read how sections work <span aria-hidden="true">↗</span></Link></div>
+      </section>
+
+      <section className="cs-section cs-section-raised" id="cs-questions" aria-labelledby="cs-questions-title"><div className="cs-wrap cs-faq-grid"><div><p className="cs-eyebrow">Before you begin</p><h2 id="cs-questions-title">A little clarity<br />goes a long way.</h2><Link className="cs-inline-link" to="/manual">Open the user manual <span aria-hidden="true">↗</span></Link></div><div className="cs-faq-list">{questions.map((question, index) => <details key={question.title} data-testid={`landing-faq-${index}`}><summary>{question.title}<span aria-hidden="true">+</span></summary><p>{question.answer}</p></details>)}</div></div></section>
+      <section className="cs-section cs-wrap cs-closing" aria-labelledby="cs-closing-title"><p className="cs-eyebrow">Start with a little curiosity</p><h2 id="cs-closing-title">Your next line of code<br />can teach you something.</h2><button className="cs-button cs-button-primary cs-closing-button" type="button" data-testid="landing-closing-sandbox" onClick={openSandbox}>Open the Sandbox <span aria-hidden="true">↗</span></button></section>
+    </main>
+
+    <footer className="cs-footer cs-wrap"><div className="cs-footer-grid"><div><a className="cs-brand" href="#cs-top">CodeSense<span className="cs-status-dot" /></a><p>Learn C++.<br />Understand the logic.</p></div><div><h3>Explore</h3><a href="#cs-demo">Interactive example</a><button type="button" onClick={openSandbox}>Sandbox</button><a href="#cs-campaign">Campaign</a></div><div><h3>Learn</h3><Link to="/tutorials">Tutorials</Link><Link to="/manual">User manual</Link><a href="#cs-questions">Questions</a></div><div><h3>Your account</h3><Link to="/login">Sign in</Link><Link to="/signup">Create an account</Link><Link to="/forgot-password">Reset secret code</Link></div></div><div className="cs-footer-bottom"><span>© {new Date().getFullYear()} CodeSense</span><span>An educational C++ analysis and learning platform.</span></div></footer>
+  </div>
+}

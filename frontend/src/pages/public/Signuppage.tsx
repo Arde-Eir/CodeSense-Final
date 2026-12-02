@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
+import { PasswordInput } from '@/components/PasswordInput';
 import { executeSignupRecaptcha } from '@/services/recaptcha';
 
 
@@ -463,13 +464,13 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
             </Field>
 
             <Field label="Secret Code (Password)" inputId="signup-password" error={errors.password}>
-              <input id="signup-password" type="password" name="password" value={formData.password} onChange={handleChange}
+              <PasswordInput id="signup-password" visibilityLabel="secret code" name="password" value={formData.password} onChange={handleChange}
                 placeholder="At least 8 characters" autoComplete="new-password"
                 style={inputStyle('password', !!errors.password)} {...focusProps('password')} />
             </Field>
 
             <Field label="Confirm Code" inputId="signup-confirm-password" error={errors.confirmPassword}>
-              <input id="signup-confirm-password" type="password" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
+              <PasswordInput id="signup-confirm-password" visibilityLabel="confirmation code" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
                 placeholder="Repeat your code" autoComplete="new-password"
                 style={inputStyle('confirmPassword', !!errors.confirmPassword)} {...focusProps('confirmPassword')} />
             </Field>

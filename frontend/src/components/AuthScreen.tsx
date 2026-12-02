@@ -10,6 +10,7 @@ import type { ExplorerProfile } from '@/types'
 export const MaintenanceGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { maintenanceMode, maintenanceMessage, isAdmin, isAuthenticated, logout } = useAuth()
   const location = useLocation()
+  if (location.pathname === '/forgot-password' || location.pathname === '/reset-password') return <>{children}</>
 
   // Keep the sign-in page available so an administrator can regain access.
   if (!maintenanceMode || isAdmin || (!isAuthenticated && location.pathname === '/login')) {
@@ -144,6 +145,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setIsLoading(false)
       }
     }
+    if (window.location.pathname === '/reset-password') { setIsLoading(false); return }
     restore()
     refreshMaintenanceMode()
 

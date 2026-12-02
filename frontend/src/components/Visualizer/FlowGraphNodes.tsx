@@ -15,6 +15,7 @@ export const BaseNode: React.FC<{
   children:   React.ReactNode;
 }> = ({ data, selected, style, className = '', children }) => (
   <div
+    data-testid="flow-node"
     className={`flow-node editable-node ${className}`}
     onMouseEnter={() => data.onHover?.(data.tutorExplanation ?? null)}
     onMouseLeave={() => data.onHover?.(null)}

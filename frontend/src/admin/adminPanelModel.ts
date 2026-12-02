@@ -110,7 +110,7 @@ export interface Announcement {
   createdat: string
 }
 
-export type Tab = 'dashboard' | 'users' | 'audit' | 'maintenance' | 'announcements' | 'quests'
+export type Tab = 'dashboard' | 'users' | 'audit' | 'maintenance' | 'announcements' | 'quests' | 'analyzer'
 
 export interface AdminUserChanges {
   is_admin?: boolean

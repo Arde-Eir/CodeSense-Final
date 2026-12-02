@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { SUPPORT_CHAT_MAX_LENGTH, type SupportChatMessage } from '@/services/supportProtocol'
 import './LiveSupport.css'
 
@@ -54,4 +54,15 @@ export const SupportChat = ({ id, peerName, userId, messages, disabled, onSend }
     </form>
     <small className="support-muted">Chat clears when this session closes.</small>
   </section>
+}
+
+/** Keep the chat mounted so minimizing preserves drafts and incoming messages. */
+export function LearnerSupportChat(props: Props): ReactElement {
+  return <details className="learner-support-chat" open data-support-ui data-testid={`${props.id}-panel`}>
+    <summary data-testid={`${props.id}-toggle`}>
+      <span className="support-chat-hide">Hide chat</span>
+      <span className="support-chat-show">Show chat</span>
+    </summary>
+    <SupportChat {...props} />
+  </details>
 }

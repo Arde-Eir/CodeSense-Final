@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createHttpServer } from 'node:http'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
 
@@ -65,6 +65,8 @@ const server = await createServer({
 const { LoginPage } = await server.ssrLoadModule('/src/pages/public/Loginpage.tsx')
 const { SignupPage } = await server.ssrLoadModule('/src/pages/public/Signuppage.tsx')
 const { SandboxPage } = await server.ssrLoadModule('/src/pages/app/SandboxPage.tsx')
+const { SandboxPreview } = await server.ssrLoadModule('/src/pages/public/SandboxPreview.tsx')
+const { ProtectedRoute } = await server.ssrLoadModule('/src/routes/guards.tsx')
 const { AuthContext } = await server.ssrLoadModule('/src/components/AuthContext.ts')
 const { analyzeCode, cancelAnalysis } = await server.ssrLoadModule('/src/services/api.ts')
 const { findPreprocessorDependencyErrors } = await server.ssrLoadModule('/src/services/PreprocessorDependencies.ts')
@@ -107,6 +109,42 @@ function context() {
     async login() {}, async signup() {}, logout() {}, continueAsGuest() {}, goBack() {}, async refreshMaintenanceMode() {},
   }
 }
+
+test('public Sandbox preview analyzes without a guest session, preserves saved drafts and exits to the homepage', async () => {
+  const env = environment(10_000_000)
+  const state = { ...context(), isGuest: false }
+  state.continueAsGuest = () => { throw new Error('A preview must not create a guest session.') }
+  const select = id => env.dom.window.document.querySelector(`[data-testid="${id}"]`)
+  const render = async path => {
+    await act(async () => env.root.render(React.createElement(MemoryRouter, { key: path, initialEntries: [path] },
+      React.createElement(AuthContext.Provider, { value: state }, React.createElement(Routes, null,
+        React.createElement(Route, { path: '/sandbox/preview', element: React.createElement(SandboxPreview) }),
+        React.createElement(Route, { path: '/', element: React.createElement('main', { 'data-testid': 'preview-homepage' }) }),
+        React.createElement(Route, { path: '/home', element: React.createElement(ProtectedRoute, null, React.createElement('main', { 'data-testid': 'preview-dashboard' })) }),
+        React.createElement(Route, { path: '/login', element: React.createElement('main', { 'data-testid': 'preview-login' }) }))))))
+  }
+  try {
+    env.dom.window.sessionStorage.setItem('cs-sandbox-restore', 'Saved account source')
+    await render('/sandbox/preview')
+    assert.ok(select('sandbox-preview'))
+    assert.notEqual(select('review-editor').value, 'Saved account source')
+    await act(async () => select('sandbox-analyze').click())
+    for (let attempt = 0; attempt < 200 && select('sandbox-analyze').disabled; attempt++) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)) })
+    }
+    assert.equal(select('sandbox-analyze').disabled, false)
+    assert.ok(select('review-graph'))
+    assert.equal(env.dom.window.sessionStorage.getItem('guestMode'), null)
+    assert.equal(env.dom.window.sessionStorage.getItem('guestSessionId'), null)
+    assert.equal(env.dom.window.sessionStorage.getItem('cs-sandbox-restore'), 'Saved account source')
+    await act(async () => select('sandbox-exit').click())
+    assert.ok(select('preview-homepage'))
+    assert.equal(select('preview-dashboard'), null)
+    await render('/home')
+    assert.ok(select('preview-login'))
+    assert.equal(select('preview-dashboard'), null)
+  } finally { await env.close() }
+})
 
 test('the API client preserves HTTP failure details and supports a corrected retry against the real backend', async () => {
   await assert.rejects(analyzeCode('int main(){return 0;}', { hintsUsed: -1 }), /HTTP 400.*hintsUsed/)

@@ -29,6 +29,7 @@
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "peggy": "^3.0.2",
+    "quickjs-emscripten": "0.32.0",
     "standardwebhooks": "^1.1.1"
   },
   "overrides": {

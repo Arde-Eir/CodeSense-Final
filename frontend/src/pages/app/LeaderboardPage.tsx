@@ -5,6 +5,8 @@ import { supabase } from '@/services/supabase'
 import { getProfileImageUrlMap, getProfileImageUrls } from '@/services/ProfileImages'
 import { getRank } from '@/types'
 import { PlayerDetailModal } from '@/components/PlayerDetailModal'
+import { useClassroom } from '@/components/ClassroomState'
+import { ClassroomLeaderboardPage } from './SectionStandings'
 
 interface Player {
   id: string
@@ -138,6 +140,11 @@ const PlayerAvatar: React.FC<{
 )
 
 export const LeaderboardPage: React.FC = () => {
+  const { section } = useClassroom()
+  return section === null ? <GlobalLeaderboardPage /> : <ClassroomLeaderboardPage />
+}
+
+const GlobalLeaderboardPage: React.FC = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
 
@@ -387,7 +394,7 @@ export const LeaderboardPage: React.FC = () => {
   ]), [statsSummary])
 
   return (
-    <div style={{
+    <div data-testid="global-leaderboard" style={{
       minHeight: '100vh', width: '100%',
       background: 'linear-gradient(135deg, #0d1117 0%, #1a1f2e 100%)',
       color: 'white', fontFamily: "'IBM Plex Sans', system-ui, sans-serif",

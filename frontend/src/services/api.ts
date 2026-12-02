@@ -1,12 +1,13 @@
 import type { AnalysisResult, CFG, ControlFlowNode, GraphEdge } from '@/types';
 import { findPreprocessorDependencyErrors } from './PreprocessorDependencies';
+import { supabase } from './supabase';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
   import.meta.env.VITE_API_URL ??
   ''
 ).trim().replace(/\/+$/, '');
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 45_000;
 const IS_PROD = import.meta.env.PROD;
 const ANALYZE_URL = API_BASE_URL
   ? `${API_BASE_URL}/api/analyze`
@@ -44,15 +45,27 @@ export const analyzeCode = async (
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const response = await fetch(ANALYZE_URL, {
+    const session = await supabase.auth.getSession();
+    if (session.error) throw new Error(`Analysis could not read your sign-in session: ${session.error.message}`);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json', 'X-Tunnel-Skip-AntiPhishing-Page': 'true',
+    };
+    if (session.data.session) headers.Authorization = `Bearer ${session.data.session.access_token}`;
+    let response: Response | null = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      response = await fetch(ANALYZE_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Tunnel-Skip-AntiPhishing-Page': 'true',
-      },
+      headers,
       body: JSON.stringify({ sourceCode, hintsUsed, currentLevel }),
       signal: controller.signal,
     });
+      const retrySeconds = Number(response.headers.get('Retry-After'));
+      if (![429, 503].includes(response.status) || attempt === 3 || !Number.isFinite(retrySeconds) || retrySeconds <= 0 || retrySeconds > 5) break;
+      console.warn('Analysis service is busy; retrying', { attempt, status: response.status, retrySeconds });
+      await response.body?.cancel();
+      await waitForAnalysisRetry((retrySeconds * 1000) + Math.random() * 400, controller.signal);
+    }
+    if (response === null) throw new Error('The analysis request did not return a response.');
 
     if (!response.ok) {
       const body = await response.text();
@@ -78,6 +91,15 @@ export const analyzeCode = async (
     }
   }
 };
+
+function waitForAnalysisRetry(milliseconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(new DOMException('Analysis cancelled', 'AbortError')); return; }
+    const abort = (): void => { clearTimeout(timer); reject(new DOMException('Analysis cancelled', 'AbortError')); };
+    const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, milliseconds);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
 
 function normalizeAnalysisResult(
   sourceCode: string,

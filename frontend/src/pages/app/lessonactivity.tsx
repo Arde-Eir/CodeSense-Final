@@ -1,3 +1,5 @@
+import { completeSectionQuest, resetSectionQuest, learningProgressQuery } from '@/services/classrooms';
+import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 // Campaign RPCs own progress and XP updates; first_completed_at keeps later quests unlocked during retakes.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -279,7 +281,10 @@ export const LessonActivity: React.FC = () => {
   const navigate = useNavigate();
   const { questId } = useParams<{ questId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user } = useAuth();
+  const { user: accountUser } = useAuth();
+  const user = useLearningProfile(accountUser);
+  const { section, refreshSection } = useClassroom();
+  const sectionId = section?.id ?? null;
   const shouldStartFreshRetake = searchParams.get('retake') === '1';
 
   const [quest,       setQuest]       = useState<Quest | null>(null);
@@ -348,7 +353,7 @@ export const LessonActivity: React.FC = () => {
   const closeMobilePanel = useCallback((): void => setMobilePanelOpen(false), []);
 
   const doFetch = useCallback(async () => {
-    if (!user?.id || !questId) return;
+    if (!user?.id || !questId || sectionId !== null) return;
     const loadEpoch = ++loadEpochRef.current;
     completionPendingRef.current = false;
     setSavingProgress(false);
@@ -409,9 +414,7 @@ export const LessonActivity: React.FC = () => {
 
       const phaseIds = phaseQuests.map(row => row.id);
       const { data: phaseProgress, error: phaseProgressError } = await withTimeout(
-        supabase
-          .from('mission_progress')
-          .select('questid,hintsused,status,xp_gained,completed_activities,first_completed_at')
+        learningProgressQuery(sectionId, 'questid,hintsused,status,xp_gained,completed_activities,first_completed_at')
           .eq('userid', user.id)
           .in('questid', phaseIds)
       );
@@ -440,9 +443,7 @@ export const LessonActivity: React.FC = () => {
         if (previousError) throw new Error(`Could not check the previous level: ${previousError.message}`);
         if (!previousQuests?.length) throw new Error('The previous Campaign level has no active quests.');
         const { data: previousProgress, error: previousProgressError } = await withTimeout(
-          supabase
-            .from('mission_progress')
-            .select('questid,first_completed_at')
+          learningProgressQuery(sectionId, 'questid,first_completed_at')
             .eq('userid', user.id)
             .in('questid', previousQuests.map(row => row.id))
         );
@@ -485,7 +486,7 @@ export const LessonActivity: React.FC = () => {
         let done = (Array.isArray(ex.completed_activities) ? ex.completed_activities : []) as ActivityTab[];
         let loadedStatus = ex.status;
         if (shouldStartFreshRetake && ex.first_completed_at) {
-          const { error: retakeResetErr } = await supabase.rpc('reset_quest_for_retake', {
+          const { error: retakeResetErr } = sectionId !== null ? { error: await resetSectionQuest(sectionId, quest.id).then(() => null) } : await supabase.rpc('reset_quest_for_retake', {
             p_userid: user.id,
             p_questid: quest.id,
           });
@@ -522,12 +523,12 @@ export const LessonActivity: React.FC = () => {
     } finally {
       if (loadEpoch === loadEpochRef.current) setLoading(false);
     }
-  }, [user?.id, questId, shouldStartFreshRetake, setSearchParams, syncCompletedActivities]);
+  }, [user?.id, sectionId, questId, shouldStartFreshRetake, setSearchParams, syncCompletedActivities]);
 
   useEffect(() => { doFetch(); }, [doFetch]);
 
   useEffect(() => {
-    if (!user?.id || !questId) return;
+    if (!user?.id || !questId || sectionId !== null) return;
     const ch = supabase
       .channel(`lesson-${user.id}-${questId}`)
       .on('postgres_changes', {
@@ -547,7 +548,7 @@ export const LessonActivity: React.FC = () => {
       })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [user?.id, questId, isCompleted, quest?.basexp, syncCompletedActivities]);
+  }, [user?.id, sectionId, questId, isCompleted, quest?.basexp, syncCompletedActivities]);
 
   const availableTabs = useMemo(() => computeAvailableTabs(quest), [quest]);
 
@@ -672,7 +673,7 @@ export const LessonActivity: React.FC = () => {
     // XP is only awarded on full quest completion. Use the durable
     // is-completed flag (`first_completed_at` loaded into this ref) to choose
     // saved quest reward vs 20 XP retake, then clamp by the saved level cap.
-    const xpGainedNow = computeActivityXP({
+    let xpGainedNow = computeActivityXP({
       baseXp: quest.basexp,
       isCompleted:    hasEverFullyCompletedRef.current,
       isFullCompletion: allDone,
@@ -681,7 +682,7 @@ export const LessonActivity: React.FC = () => {
     });
 
     // Persisted xp_gained must stay monotonic for level-cap accounting.
-    const xpRowValue     = persistedXpGained({
+    let xpRowValue     = persistedXpGained({
       levelCap:      levelXpCapRef.current,
       priorXpGained: priorXpGainedRef.current,
       xpDelta:       xpGainedNow,
@@ -698,7 +699,9 @@ export const LessonActivity: React.FC = () => {
         if (startedAt === null) throw new Error('The quest timer has not started. Reopen the lesson before completing it.');
         completionTimeSeconds = Math.round((Date.now() - startedAt) / 1000);
       }
-      const { data: rpcResult, error: rpcErr } = await supabase.rpc('complete_campaign_quest', {
+      const { data: rpcResult, error: rpcErr } = sectionId !== null
+        ? { data: await completeSectionQuest(sectionId, quest.id, newFinished, hintsUsedRef.current, completionTimeSeconds), error: null }
+        : await supabase.rpc('complete_campaign_quest', {
         p_userid:               user.id,
         p_questid:              quest.id,
         p_xp_gained:            xpRowValue,
@@ -710,6 +713,11 @@ export const LessonActivity: React.FC = () => {
       });
       if (loadEpoch !== loadEpochRef.current) return;
       if (rpcErr) throw new Error(`Could not save Campaign quest ${quest.id}, activity ${activity} (${rpcErr.code}): ${rpcErr.message}. ${rpcErr.details} ${rpcErr.hint}`.trim());
+      if (sectionId !== null) {
+        xpGainedNow = requireXpAmount(rpcResult.xp_delta, 'Saved section XP delta');
+        xpRowValue = requireXpAmount(rpcResult.xp_gained, 'Saved section quest XP');
+        await refreshSection();
+      }
       setFailedCompletion(null);
       syncCompletedActivities([...completedActivitiesRef.current, ...newFinished]);
       levelXpEarnedRef.current += xpGainedNow;
@@ -754,7 +762,7 @@ export const LessonActivity: React.FC = () => {
         setSavingProgress(false);
       }
     }
-  }, [user?.id, quest, availableTabs, isCompleted, levelRemaining, syncCompletedActivities]);
+  }, [user?.id, sectionId, refreshSection, quest, availableTabs, isCompleted, levelRemaining, syncCompletedActivities]);
 
   const handleComplete = useCallback((score: number, total: number) => {
     void saveActivityCompletion(activeTab, score, total);
@@ -773,15 +781,13 @@ export const LessonActivity: React.FC = () => {
     if (!user?.id || !quest) return;
     setFetchError(null);
     try {
-      const { error: resetErr } = await supabase.rpc('reset_quest_for_retake', {
+      const { error: resetErr } = sectionId !== null ? { error: await resetSectionQuest(sectionId, quest.id).then(() => null) } : await supabase.rpc('reset_quest_for_retake', {
         p_userid: user.id,
         p_questid: quest.id,
       });
       if (resetErr) throw new Error(`Could not reset Campaign quest ${quest.id}: ${resetErr.message}`);
 
-      const { data: verifyRows, error: verifyErr } = await supabase
-        .from('mission_progress')
-        .select('status')
+      const { data: verifyRows, error: verifyErr } = await learningProgressQuery(sectionId, 'status')
         .eq('userid', user.id)
         .eq('questid', quest.id)
         .limit(1);
@@ -810,7 +816,7 @@ export const LessonActivity: React.FC = () => {
     if (tabs.length > 0) setActiveTab(tabs[0]);
     setAppPhase('tutorial');
     // Refetching would replace the retained retake history with the cleared activity list.
-  }, [user?.id, quest, syncCompletedActivities]);
+  }, [user?.id, sectionId, quest, syncCompletedActivities]);
 
   const handleReset = () => {
     setFailedCompletion(null);

@@ -1,3 +1,4 @@
+import { readPositiveIntegerEnvironment } from './config';
 import './instrument';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
@@ -5,6 +6,8 @@ import bodyParser from 'body-parser';
 import analyzeRoutes from './routes/analyze';
 import registrationCaptchaRoutes from './routes/registrationCaptcha';
 import playerLoginRoutes from './routes/playerLogin';
+import analyzerStudioRoutes from './routes/analyzerStudio';
+import { authenticateAnalysisRequest } from './routes/analysisIdentity';
 
 const app = express();
 
@@ -30,17 +33,6 @@ type HttpError = Error & {
     length?: number;
 };
 
-function readPositiveIntegerEnvironment(name: string, fallback: number): number {
-    const rawValue = process.env[name];
-    if (rawValue === undefined) return fallback;
-
-    const parsedValue = Number(rawValue);
-    if (!Number.isSafeInteger(parsedValue) || parsedValue <= 0) {
-        throw new Error(`${name} must be a positive integer; received ${JSON.stringify(rawValue)}.`);
-    }
-
-    return parsedValue;
-}
 
 const apiRateBuckets = new Map<string, RateBucket>();
 const analyzeRateBuckets = new Map<string, RateBucket>();
@@ -76,8 +68,10 @@ function createHttpError(message: string, statusCode: number): HttpError {
     return error;
 }
 
-function getClientKey(req: Request): string {
-    return req.ip || req.socket.remoteAddress || 'unknown';
+function getClientKey(req: Request, res: Response): string {
+    return typeof res.locals.analysisUserId === 'string'
+        ? `account:${res.locals.analysisUserId}`
+        : `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
 }
 
 function isRateLimited(
@@ -119,13 +113,15 @@ app.use(cors({
     credentials: true
 }));
 
+app.use('/api/analyze', authenticateAnalysisRequest);
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();
-    const key = getClientKey(req);
+    const key = getClientKey(req, res);
     pruneExpiredRateBuckets(apiRateBuckets, now);
     pruneExpiredRateBuckets(analyzeRateBuckets, now);
 
     if (isRateLimited(apiRateBuckets, key, now, RATE_LIMIT_MAX_REQUESTS)) {
+        res.setHeader('Retry-After', String(Math.ceil(RATE_LIMIT_WINDOW_MS / 1000)));
         res.status(429).json({
             success: false,
             errors: [{
@@ -150,6 +146,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     }
 
     if (req.path === '/analyze' && isRateLimited(analyzeRateBuckets, key, now, RATE_LIMIT_MAX_ANALYZE_REQUESTS)) {
+        res.setHeader('Retry-After', String(Math.ceil(RATE_LIMIT_WINDOW_MS / 1000)));
         res.status(429).json({
             success: false,
             errors: [{
@@ -180,6 +177,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
 app.use('/api', registrationCaptchaRoutes);
 app.use('/api', playerLoginRoutes);
 app.use(bodyParser.json({ limit: '1mb' }));
+app.use('/api', analyzerStudioRoutes);
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
     if (LOG_ANALYSIS_REQUESTS && req.path === '/api/analyze') {

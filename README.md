@@ -10,7 +10,8 @@ Separate Word manuals are available in [Codebase User Manual](manuals/CodeSense_
 - A sandbox with Monaco code editing, token/AST/flow visualization, and XP rewards.
 - Campaign lessons, hints, quizzes, matching, ordering, code-fill, and balloon-pop games.
 - Player accounts, profiles, progress, leaderboards, and notifications.
-- Administrator tools for users, quests (including PDF text import), announcements, settings, audits, and consent-based live learner help.
+- Optional professor-managed sections with independent student progress, XP, records, section leaderboards, enrollment codes, and read-only term archives. See the section setup and lifecycle instructions below.
+- Administrator tools for users, quests (including PDF text import), announcements, settings, audits, consent-based live learner help, and Analyzer Studio for testing and publishing compatible grammar revisions.
 
 ## Technologies
 
@@ -93,6 +94,7 @@ On macOS/Linux use cp in place of Copy-Item. Do not overwrite existing local env
 | VITE_API_BASE_URL | Backend origin without /api. The template uses http://localhost:3000. Required in production builds for analysis and player login; development can also use an empty value with Vite's /api proxy. |
 | VITE_RECAPTCHA_SITE_KEY | Public Google reCAPTCHA v3 site key required for registration. |
 | VITE_SUPPORT_ENABLED | Keep false unless support tables, RPCs, and private Realtime policies are provisioned. |
+| VITE_CLASSROOMS_ENABLED | Set true only after the classroom SQL scripts below are installed. Enables section workspaces; personal practice keeps its global leaderboard. |
 | VITE_SENTRY_DSN | Optional React Sentry DSN; leave empty to disable locally. |
 | SENTRY_ORG, SENTRY_PROJECT, SENTRY_AUTH_TOKEN | Optional build-only source-map upload settings; provide all three together or leave all empty. The token must never use a VITE_ prefix. |
 
@@ -105,6 +107,7 @@ Vite embeds VITE_ values into browser assets at build time. Restart the dev serv
 | PORT | Local listening port, default 3000. |
 | CORS_ORIGINS | Additional comma-separated exact browser origins. Local ports 5173/4173 and existing deployment origins are already allowed in server.ts. Use exact trusted deployment origins, never wildcard hosting suffixes. |
 | SUPABASE_URL, SUPABASE_SECRET_KEY | Required for player-name login; use a backend-only sb_secret_ API key and enable Supabase Auth IP Address Forwarding. |
+| ANALYZER_STUDIO_ENABLED | Keep false until backend/grammar/analyzer_studio.sql is applied to the existing Supabase project. Set true to publish and restore grammar revisions from Admin → Analyzer Studio. Grammar edits preserve the installed analysis engine's scope; new semantic capabilities still require development. |
 | AUTH_HOOK_SECRET | Supabase Before User Created HTTP hook signing secret, including its v1,whsec_ prefix. Required for registration verification. |
 | RECAPTCHA_SECRET_KEY | Backend-only Google reCAPTCHA v3 secret required for registration. |
 | RECAPTCHA_ALLOWED_HOSTNAMES | Required comma-separated frontend hostnames for registration, without schemes, ports, or paths. |
@@ -113,6 +116,8 @@ Vite embeds VITE_ values into browser assets at build time. Restart the dev serv
 | RATE_LIMIT_WINDOW_MS | Positive integer rate-limit window; default 60000 milliseconds. |
 | RATE_LIMIT_MAX_REQUESTS | Positive integer API limit per window; default 60. |
 | RATE_LIMIT_MAX_ANALYZE_REQUESTS | Positive integer analysis limit per window; default 20. |
+| ANALYSIS_MAX_CONCURRENT, ANALYSIS_MAX_QUEUED | Per-process analysis worker and waiting-request limits; defaults 2 and 48. CPU-heavy analysis runs outside the HTTP event loop. Excess work returns HTTP 503 with Retry-After. |
+| ANALYSIS_TIMEOUT_MS, ANALYSIS_QUEUE_TIMEOUT_MS | Positive integer execution and queue deadlines; defaults 10000 and 15000 milliseconds. Analysis submissions are limited to 32000 UTF-8 bytes. Authenticated analysis uses a verified account quota; guest requests share an IP quota. |
 | SENTRY_DSN | Optional Express Sentry DSN; leave empty to disable locally. |
 | SENTRY_ENVIRONMENT, SENTRY_RELEASE | Optional Sentry environment and release metadata. |
 
@@ -128,7 +133,23 @@ The tests/fixtures/sql directory contains the notification receipts and private-
 
 Registration requires Google reCAPTCHA v3 keys registered for the frontend hosts and a Supabase **Before User Created** HTTP hook pointing to https://YOUR_BACKEND/api/auth/before-user-created. Supabase must reach this backend endpoint over HTTPS; localhost alone is not reachable from the hosted hook. Configure Supabase Auth site/redirect URLs for your local or deployed frontend. Account email verification and delivery depend on your Supabase Auth configuration, which is not included here.
 
+Forgot-secret-code recovery uses the registered email address. Allow http://localhost:5173/reset-password, http://localhost:4173/reset-password, and the deployed frontend's /reset-password URL in Supabase Authentication URL Configuration. Email delivery requires working Supabase Auth email settings. Player-name sign-in additionally requires a nonempty backend SUPABASE_SECRET_KEY; password recovery does not supply or replace that backend configuration.
+
 Google Fonts, jsDelivr admin styling/icons, Google reCAPTCHA, and the Monaco loader's CDN resources require network access. Sentry is optional. Live support also requires database objects not fully defined by the SQL test fixtures.
+
+### Sections and student records
+
+On an existing application database, apply [classrooms.sql](backend/database/classrooms.sql) once, then [classroom_section_actions.sql](backend/database/classroom_section_actions.sql) and [classroom_student_controls.sql](backend/database/classroom_student_controls.sql). Existing classroom installations can apply the latter scripts to enable section deletion and student controls. These are additions to the existing application schema, not a complete blank-project bootstrap. Set `VITE_CLASSROOMS_ENABLED=true` in the frontend environment and restart development or rebuild the preview/deployment.
+
+Open the dashboard profile menu → **Sections & records**. A system administrator can grant or revoke professor access using an existing account's player name. Professor access is a separate database permission; selecting the Professional profile category does not grant it. Professors manage their own sections without receiving global administrator access; system administrators can manage all sections. Students see joining and their own section access, without professor management controls.
+
+Create a fresh section with its block name and academic term, then share its invitation code with the intended students. Joining a new section starts its campaign progress, XP and analysis counts fresh while retaining earlier section records. Sections share the lesson library; they do not create independent copies of campaign content. Open a section to use its progress and leaderboard, or choose **Switch to personal practice** in the profile menu to return to personal records and the global leaderboard. Professors can review section standings and authorized student records.
+
+Each managed section card has **Preserve** and **Delete** actions. Preserve is archiving: it retains records and standings for review and stops new enrollment and activity saves. It does not delete data or reset students. Delete requires typing the section's exact name and permanently removes its enrollments, campaign progress, XP, standings and saved analyses. Student accounts, personal-practice records and other sections remain separate. Deleting the selected section returns the current workspace to personal practice. The database checks manager permissions and performs deletion in one transaction; a minimal deletion request receipt makes automatic retries idempotent.
+
+In section standings, authorized professors can remove enrollment while preserving saved records, or use **Manage XP & leaderboard** to set section XP and hide or show a student in the section ranking. Level and rank follow section XP; individual ranks are not manually assigned. Adjustments require a reason and retain an audit history. Preserved sections and removed enrollment records are read-only. Personal practice and other sections remain separate.
+
+Sections isolate learning records, not computing resources. Analysis workers and queues still share backend capacity, and Supabase quotas still apply. Validate the intended class size against the deployed environment; creating more sections does not guarantee lower latency or prevent overload. Preserving sections keeps their data in storage.
 
 ### Admin live preview and help
 
@@ -213,12 +234,22 @@ Database tests use in-process PGlite with synthetic fixtures; no hosted Supabase
 
 The analyzer supports simple object-like numeric macros, not a complete C++ preprocessor. Numerical analysis uses a simplified model rather than a target compiler ABI. sizeof results remain symbolic with an explicit warning; no target-specific byte size is assumed.
 
-## Deployment and submission
+## Deployment and client turnover
 
-Submission status: **needs further work for a self-contained DVD installation**. The full Supabase baseline and demonstration content are not included, and real-browser/hosted-account acceptance remains unverified. See [review findings and verification scope](manuals/CodeSense_Review_Findings.json) for confirmed fixes, reproductions, test results, and remaining requirements.
+Client turnover covers the application source, user and technical manuals, deployment configuration, and the service access needed to operate and maintain CodeSense. The system requires internet access and a configured Supabase project. Confirm completion through a walkthrough with the receiving professor or authorized university representative, using the acceptance checks below.
 
-Existing deployment wiring is preserved: frontend/netlify.toml publishes dist with an SPA redirect (frontend is the build base); backend/src/server.ts exports the Express app for serverless use and listens when launched directly. Source comments refer to Vercel and existing hosted origins, but no dedicated backend hosting manifest is present. Actual hosting dashboard settings and service provisioning cannot be confirmed from this source. Do not infer a complete backend deployment recipe from those comments.
+Arrange client ownership or agreed administrative access for the Supabase project, frontend hosting, backend hosting, and any associated domain and email services. Record the deployed addresses, responsible accounts, environment variable names, installed database scripts, backup arrangements, and applicable service quotas or costs. The source does not include a complete database baseline or demonstration seed for a new Supabase project; continuing with the existing project or provisioning a replacement must be included in the turnover plan.
 
-The submission ZIP contains source, the generated parser, required logo, all dependency manifests/lockfiles, configuration, CI workflow, tests and their SQL fixtures, and these environment templates. It excludes Git history, node_modules, dist/build output, caches, local logs, real environment files, secrets/, private/, and credentials/backups. The local-only files are preserved on the original machine. Install dependencies and build after extraction; the ZIP does not contain a runnable prebuilt application.
+The frontend deployment configuration is in `frontend/netlify.toml`, with `frontend` as the build base, `dist` as the publish directory, and an SPA redirect. The backend entry point is `backend/src/server.ts`; it exports the Express application and listens when launched directly. Record the actual hosting dashboard settings and backend build/start configuration during turnover because the repository does not contain a complete backend hosting manifest. Changes to frontend environment variables require a rebuild.
 
-Never distribute backend keys, real user data, database dumps, or production credentials. No real service credentials are supplied. Configure your own services to demonstrate account-dependent features. Review grants, RLS, Storage policies, and admin access with separate learner/admin accounts before using a provisioned environment.
+Prepare the source archive with application source, the generated parser, required assets, package manifests and lockfiles, configuration, CI workflow, tests, database scripts, environment templates, README, and both Word manuals. Exclude installed dependencies, generated build output, caches, logs, real environment files, credentials, and student data. Install dependencies and build after extraction using the instructions above. Transfer any required credentials or approved database backups separately through the agreed secure channel.
+
+Before signing off on turnover:
+
+- Confirm that the client can access the agreed hosting and Supabase administration accounts and understands how to configure, build, start, and update the system.
+- Demonstrate registration, player-name sign-in, email recovery, Sandbox analysis, campaign completion, saved progress, and the personal-practice global leaderboard on the target deployment.
+- Demonstrate professor access, section creation and joining, fresh section progress, section standings, student record review, Preserve, and Delete. Use a disposable test section for permanent deletion.
+- Verify student, professor, and administrator permissions using separate accounts, including database row-level security and Storage access.
+- Run the documented automated checks and test the intended simultaneous classroom workload on the target deployment. Record results, unresolved issues, analyzer limitations, and any features that remain disabled.
+
+Automated checks and local previews support the turnover review; hosted account flows, email delivery, permissions, and classroom capacity still require acceptance on the environment the client will use.
