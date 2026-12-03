@@ -2,6 +2,9 @@
   publish = "dist"
   command = "npm run build"
 
+[build.environment]
+  VITE_CLASSROOMS_ENABLED = "true"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
