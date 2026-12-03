@@ -240,13 +240,14 @@ const STEPS = (isAdmin: boolean, isGuest: boolean, experience: StartingExperienc
             <>
               <p>
                 As an admin you can reach <b>/admin</b> via the profile
-                dropdown. Its sections include <b>Dashboard · Users · Admin requests · Audit Logs ·
+                dropdown. Its sections include <b>Dashboard · Users · Admin Notifications · Audit Logs ·
                 Maintenance · Announcements · Quest Builder · Analyzer Studio</b>.
               </p>
               <p>
-                <b>View Progress</b> opens a read-only learner snapshot. Under <b>Admin requests</b>,
+                <b>View Progress</b> opens a read-only learner snapshot. Under <b>Admin Notifications</b>,
                 review a Professional account’s reason and approve or reject it with a note.
-                Approval grants full administrator access. Live help requires the learner’s consent.
+                Approval grants full administrator access. The same board contains password-recovery
+                requests: verify the owner before generating a private reset link. Live help requires the learner’s consent.
               </p>
             </>
           ),

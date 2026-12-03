@@ -6,6 +6,7 @@ import bodyParser from 'body-parser';
 import analyzeRoutes from './routes/analyze';
 import registrationCaptchaRoutes from './routes/registrationCaptcha';
 import playerLoginRoutes from './routes/playerLogin';
+import passwordRecoveryRoutes from './routes/passwordRecovery';
 import analyzerStudioRoutes from './routes/analyzerStudio';
 import { authenticateAnalysisRequest } from './routes/analysisIdentity';
 
@@ -176,6 +177,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
 // Enable parsing of JSON bodies (1 MB max to guard against oversized payloads)
 app.use('/api', registrationCaptchaRoutes);
 app.use('/api', playerLoginRoutes);
+app.use('/api', passwordRecoveryRoutes);
 app.use(bodyParser.json({ limit: '1mb' }));
 app.use('/api', analyzerStudioRoutes);
 

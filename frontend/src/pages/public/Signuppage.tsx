@@ -96,6 +96,7 @@ const PrivacyConsentModal: React.FC<{ onAgree: () => void; onClose: () => void }
               ['Password (hashed)',         'Authentication — never stored in plaintext', 'Required'],
               ['Student / Professional',   'Personalizes starting activities; does not grant management access', 'Required'],
               ['Admin access requests',    'Request reason, decision note and review history, visible to the applicant and administrators', 'Only when requesting access'],
+              ['Password recovery requests', 'Account reference, administrator verification note and decision history for account recovery', 'Only when requesting recovery'],
               ['XP & level progress',      'Gamified learning progression tracking',    'Required'],
               ['Submitted source code',    'C++ code safety analysis',           'Required'],
               ['Sandbox run count',        'Usage statistics for your dashboard',       'Required'],

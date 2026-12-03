@@ -8,27 +8,34 @@ import './PasswordRecovery.css'
 
 export default function ResetPasswordPage(): ReactElement {
   const [linkError] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('error_description') ?? new URLSearchParams(window.location.search).get('error_description'))
+  const [tokenHash] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token_hash'))
+  const recoverySession = useRef<Promise<void> | null>(null)
   const [ready, setReady] = useState(false)
   const [checking, setChecking] = useState(linkError === null)
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [error, setError] = useState<string | null>(linkError === null ? null : `The reset link could not be used: ${linkError}. Request a new reset email.`)
+  const [error, setError] = useState<string | null>(linkError === null ? null : `The reset link could not be used: ${linkError}. Ask an administrator for a new reset link.`)
   const submitting = useRef(false)
   useEffect(() => {
     let cancelled = false
     if (linkError !== null) return
     const { data } = supabase.auth.onAuthStateChange(event => { if (!cancelled && event === 'PASSWORD_RECOVERY') setReady(true) })
-    void supabase.auth.getSession().then(result => {
-      if (cancelled) return
+    if (recoverySession.current === null) recoverySession.current = (async () => {
+      if (tokenHash !== null) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+        const verified = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+        if (verified.error) throw new Error(`This reset link could not be verified: ${verified.error.message}. Ask your administrator for a new link.`)
+      }
+      const result = await supabase.auth.getSession()
       if (result.error) throw result.error
-      if (result.data.session === null) throw new Error('This reset link is invalid or expired. Request a new reset email.')
-      setReady(true)
-    }).catch(caught => { if (!cancelled) setError(caught instanceof Error ? caught.message : String(caught)) })
+      if (result.data.session === null) throw new Error('This reset link is invalid or expired. Ask an administrator for a new reset link.')
+    })()
+    void recoverySession.current.then(() => { if (!cancelled) setReady(true) }).catch(caught => { if (!cancelled) setError(caught instanceof Error ? caught.message : String(caught)) })
       .finally(() => { if (!cancelled) setChecking(false) })
     return () => { cancelled = true; data.subscription.unsubscribe() }
-  }, [linkError])
+  }, [linkError, tokenHash])
   return <main className="recovery-page"><section className="recovery-card"><h1>Choose a new secret code</h1>
     {checking && <p role="status">Checking your recovery session…</p>}
     {error && <p role="alert" data-testid="reset-password-error">{error}</p>}

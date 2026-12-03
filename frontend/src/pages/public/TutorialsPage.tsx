@@ -403,7 +403,7 @@ int main() {
       {
         title: 'Create and protect your account',
         instruction: 'Register with an email address you can access and confirm it when prompted. Create and confirm a unique secret code with at least 8 characters. Spaces and passphrases are allowed; common and known breached passwords are rejected. Signup and recovery show live requirements and independent Show/Hide controls.',
-        hint: 'Breach verification runs when you submit and requires internet access. If verification fails, resolve the connection error and try again. Forgotten codes can be reset using the registered email address.',
+        hint: 'Breach verification runs when you submit and requires internet access. If verification fails, resolve the connection error and try again. Forgotten codes use administrator-assisted recovery: submit your player name and registered email, then contact an administrator for identity verification and a private reset link.',
       },
       {
         title: 'The Dashboard',
@@ -542,11 +542,11 @@ int main() {
     steps: [
       {
         title: 'Open /admin',
-        instruction: 'Account menu → Admin Panel. Its navigation includes Dashboard, Users, Admin requests, Audit Logs, Maintenance, Announcements, Quest Builder and Analyzer Studio.',
+        instruction: 'Account menu → Admin Panel. Its navigation includes Dashboard, Users, Admin Notifications, Audit Logs, Maintenance, Announcements, Quest Builder and Analyzer Studio.',
       },
       {
         title: 'Review administrator-access requests',
-        instruction: 'Open Admin requests and select Review request beside a pending Professional application. Read the reason, enter a decision note of 5–500 characters, and choose Approve and grant admin access or Reject request. The decision, reviewer and timestamp are stored. Requests cannot be self-approved.',
+        instruction: 'Open Admin Notifications to see both password-recovery and administrator-access requests. For a Professional application, review the reason and approve or reject with a note of 5–500 characters. For password recovery, independently verify the owner, record a note of 20–500 characters and generate a private reset link or reject the request. Never open a learner’s reset link yourself.',
       },
       {
         title: 'Dashboard at a glance',

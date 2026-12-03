@@ -517,7 +517,7 @@ const SECTIONS: ManualSection[] = [
           ]}
         />
         <p>Student profiles are guided toward lessons and Campaign practice. Professional profiles are guided toward Sandbox analysis and independent practice. The welcome page, opening tour step and dashboard suggest a starting activity based on this preference. Change it under Settings and save your preferences; both learning modes remain available, and teaching permissions are managed separately.</p>
-        <p>Professional accounts can choose <b>Request admin access</b> from the dashboard account menu, submit a reason and check their request status. Existing administrators review requests under <b>Admin Panel → Admin requests</b> and record a decision note. Approval grants full administrator access; rejection keeps existing permissions. After approval, use the request page’s <b>Open Admin Panel</b> link to load the updated permissions. Only one request can be pending at a time.</p>
+        <p>Professional accounts can choose <b>Request admin access</b> from the dashboard account menu, submit a reason and check their request status. Existing administrators review requests under <b>Admin Panel → Admin Notifications</b> and record a decision note. Approval grants full administrator access; rejection keeps existing permissions. After approval, use the request page’s <b>Open Admin Panel</b> link to load the updated permissions. Only one request can be pending at a time.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Avatar & banner</h4>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
           <li>Click the banner to replace it. JPG/PNG/WEBP under <b>2 MB</b>.</li>
@@ -660,7 +660,7 @@ const SECTIONS: ManualSection[] = [
           rows={[
             [<b>Dashboard</b>,     '4 KPI cards (Total / Not Banned / Banned / Admins) + last 10 audit entries.'],
             [<b>Users</b>,         'Paged user list with server-side search + filter. Per-row actions: View Progress · Request Live Help · Ban/Unban · Make/Revoke Admin.'],
-            [<b>Admin requests</b>, 'Pending requests and review history. An existing admin approves or rejects with a note; approval grants full administrator access atomically.'],
+            [<b>Admin Notifications</b>, 'One board for password-recovery and administrator-access requests. Pending counts refresh every minute and when the admin returns to the tab. Review history remains visible. Admin-access approval grants that permission; password-recovery approval produces a private reset link after identity verification.'],
             [<b>Audit Logs</b>,   'The latest 100 admin audit entries, with admin name, target, details, and timestamp.'],
             [<b>Maintenance</b>,  'Block non-admin use site-wide while keeping admin sign-in available, and edit the message.'],
             [<b>Announcements</b>,'Create / delete announcements with priority + pin. Appears instantly in the notification bell.'],
@@ -816,16 +816,17 @@ const SECTIONS: ManualSection[] = [
     id: 'account-recovery',
     icon: '🔑',
     title: 'Recover a forgotten secret code',
-    summary: 'Request a reset email and set a new secret code.',
+    summary: 'Request administrator help and use a private reset link.',
     content: (
       <>
         <ol style={{ paddingLeft: 20, lineHeight: 1.9 }}>
           <li>On the login page, choose <b>Forgot your secret code?</b></li>
-          <li>Enter the email address registered to your account and request a reset email.</li>
+          <li>Enter your player name and registered email to request administrator help. Contact an administrator through your existing school or support channel and provide your player name.</li>
+          <li>An administrator reviews the request in <b>Admin Notifications</b>, verifies your identity and privately provides a reset link. No reset email is sent.</li>
           <li>Open the recovery link on the intended CodeSense site. Enter and confirm a unique secret code of at least 8 characters, within 72 bytes. Spaces and passphrases are allowed; common and known breached passwords are rejected.</li>
           <li>After the update succeeds, sign in using your player name and new secret code.</li>
         </ol>
-        <p>Delivery depends on the deployment’s email settings. If a link is invalid or expired, request a new one. Never share the recovery link or secret code with another user. A player-name sign-in configuration error requires the system maintainer to repair backend settings; changing your secret code does not repair that configuration.</p>
+        <p>If a link is expired or already used, ask the original reviewer for another link. Administrators must use a known, trusted contact channel to deliver the link. The user chooses the new password; it is not shown to the admin. The application requests global sign-out after the change. A player-name sign-in configuration error still requires the maintainer to repair backend settings.</p>
       </>
     ),
   },

@@ -30,6 +30,8 @@ import { LevelXpSettings } from './LevelXpSettings'
 import { AdminNavigation } from './AdminNavigation'
 import { AnalyzerStudio } from './AnalyzerStudio'
 import { AdminAccessRequests } from './AdminAccessRequests'
+import { AdminRecoveryRequests } from './AdminRecoveryRequests'
+import { AdminNotificationNotice } from './AdminNotificationNotice'
 import './AdminPanel.css'
 
 import {
@@ -112,6 +114,7 @@ export const AdminPanel: React.FC = () => {
   const { user, refreshMaintenanceMode } = useAuth()
 
   const [tab, setTab] = useState<Tab>('dashboard')
+  const [notificationRevision, setNotificationRevision] = useState(0)
   const [users, setUsers] = useState<AdminUser[]>([])
   const [userImages, setUserImages] = useState<Map<string, ProfileImageUrls>>(new Map())
   const [avatarError, setAvatarError] = useState<string | null>(null)
@@ -1119,7 +1122,7 @@ export const AdminPanel: React.FC = () => {
   const tabItems: { id: Tab; icon: string; label: string }[] = [
     { id: 'dashboard',     icon: 'ti ti-dashboard',      label: 'Dashboard'     },
     { id: 'users',         icon: 'ti ti-users',          label: 'Users'         },
-    { id: 'access-requests', icon: 'ti ti-user-check',   label: 'Admin requests' },
+    { id: 'access-requests', icon: 'ti ti-bell',         label: 'Admin Notifications' },
     { id: 'audit',         icon: 'ti ti-clipboard-list', label: 'Audit Logs'    },
     { id: 'maintenance',   icon: 'ti ti-settings',       label: 'Maintenance'   },
     { id: 'announcements', icon: 'ti ti-speakerphone',   label: 'Announcements' },
@@ -1163,6 +1166,7 @@ export const AdminPanel: React.FC = () => {
 
           <div className="page-body">
             <div className="container-xl">
+              <AdminNotificationNotice revision={notificationRevision} onOpen={() => setTab('access-requests')} />
 
               {schemaIssues.length > 0 && (
                 <div style={{
@@ -1196,7 +1200,10 @@ export const AdminPanel: React.FC = () => {
 
               {tab === 'dashboard' && <AdminDashboardTab stats={stats} auditLogs={auditLogs} auditLoading={auditLoading} auditError={auditError} />}
               {tab === 'analyzer' && user && <AnalyzerStudio key={user.id} userId={user.id} />}
-              {tab === 'access-requests' && <AdminAccessRequests onReviewed={() => { void fetchUsers(); void fetchUserStats() }} />}
+              {tab === 'access-requests' && <>
+                <AdminRecoveryRequests onReviewed={() => setNotificationRevision(value => value + 1)} />
+                <AdminAccessRequests onReviewed={() => { setNotificationRevision(value => value + 1); void fetchUsers(); void fetchUserStats() }} />
+              </>}
 
               {tab === 'users' && (
                 <AdminUsersTab
