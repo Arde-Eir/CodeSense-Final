@@ -1,4 +1,4 @@
-import { CLASSROOMS_ENABLED, readSectionStandings } from '@/services/classrooms';
+import { readSectionStandings } from '@/services/classrooms';
 import { learningProgressQuery, learningReportsQuery, learningProfileQuery } from '@/services/classrooms';
 import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
@@ -736,9 +736,9 @@ export const HomeDashboard: React.FC = () => {
                   </div>
                 </div>
                 {[
-                  ...(CLASSROOMS_ENABLED && !isGuest && user !== null ? [{
+                  ...(!isGuest && user !== null ? [{
                     id: 'classroom-open', icon: '🎓', tint: '#58a6ff', label: 'Sections & records',
-                    sublabel: section ? `${section.name} · ${section.term}${section.archived_at ? ' · Archived' : ''}` : 'Personal practice',
+                    sublabel: section ? `${section.name} · ${section.term}${section.archived_at ? ' · Archived' : ''}` : "Join with your professor's invitation code",
                     action: () => { navigate('/classrooms'); setProfileMenuOpen(false) },
                   }, ...(section ? [{
                     id: 'classroom-personal', icon: '👤', tint: '#3fb950', label: 'Switch to personal practice',
