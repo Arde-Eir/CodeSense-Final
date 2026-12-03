@@ -492,19 +492,20 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
             </div>
 
             <Field label="I am a">
-              <div role="group" aria-label="User type" aria-describedby="signup-type-description" style={{ display: 'flex', gap: 8 }}>
+              <div role="group" aria-label="User type" aria-describedby="signup-type-description" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {(['student', 'professional'] as const).map(type => {
                   const active = formData.userType === type;
                   return (
                     <button key={type} type="button" aria-pressed={active} data-testid={`signup-type-${type}`}
                       onClick={() => setFormData(prev => ({ ...prev, userType: type }))}
                       style={{
-                        flex: 1, padding: '10px 12px',
+                        flex: '1 1 160px', minWidth: 0, padding: '10px 12px',
                         background: active ? 'rgba(76,175,80,0.15)' : 'rgba(13,17,23,0.6)',
                         border: `1px solid ${active ? '#4caf50' : '#21262d'}`,
                         borderRadius: 8, color: active ? '#4caf50' : '#8b949e',
                         fontSize: 12, fontWeight: 700, cursor: 'pointer',
                         textTransform: 'uppercase', letterSpacing: '0.5px',
+                        whiteSpace: 'normal', overflowWrap: 'anywhere',
                         transition: 'all 0.15s ease',
                         fontFamily: "'IBM Plex Mono', monospace",
                       }}
@@ -514,10 +515,10 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
                   );
                 })}
               </div>
-              <p data-testid="signup-type-description" aria-live="polite" style={{ color: '#c9d1d9', fontSize: 12, lineHeight: 1.6, margin: '8px 0 4px' }}>
+              <p id="signup-type-description" data-testid="signup-type-description" aria-live="polite" style={{ color: '#c9d1d9', fontSize: 12, lineHeight: 1.6, margin: '8px 0 4px', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                 {STARTING_EXPERIENCES[formData.userType].signupDescription}
               </p>
-              <p style={{ color: '#8b949e', fontSize: 12, lineHeight: 1.6, margin: 0 }}>We use your choice to suggest where to start. You can change it in Profile Settings.</p>
+              <p style={{ color: '#8b949e', fontSize: 12, lineHeight: 1.6, margin: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>We use your choice to suggest where to start. You can change it in Profile Settings.</p>
             </Field>
 
             <div style={{
