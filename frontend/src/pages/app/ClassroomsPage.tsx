@@ -60,7 +60,7 @@ export default function ClassroomsPage(): ReactElement {
     {error && <p role="alert" className="classroom-error">{error}</p>}{message && <p role="status">{message}</p>}
     <div className="classroom-grid">
       <form className="classroom-card" onSubmit={event => { event.preventDefault(); void perform(async () => { const id = await joinClassroom(code); await selectSection(id) }) }}>
-        <h2>Join a section</h2><label htmlFor="classroom-invite">Professor's invitation code</label><input id="classroom-invite" data-testid="classroom-invite" required minLength={32} maxLength={32} value={code} onChange={event => setCode(event.target.value)} />
+        <h2>Join a section</h2><label htmlFor="classroom-invite">Professor's invitation code</label><input id="classroom-invite" data-testid="classroom-invite" required minLength={6} maxLength={32} pattern="([A-Za-z0-9]{6}|[A-Fa-f0-9]{32})" placeholder="e.g. K7M2P9" autoCapitalize="characters" spellCheck={false} value={code} onChange={event => setCode(event.target.value)} />
         <button type="submit" data-testid="classroom-join" disabled={busy}>Join section</button>
       </form>
       {isProfessor && <form className="classroom-card" onSubmit={event => { event.preventDefault(); void perform(async () => { const id = await createClassroom(name, term); await selectSection(id) }) }}>
@@ -95,7 +95,7 @@ export default function ClassroomsPage(): ReactElement {
     {section && <div className="classroom-card" style={{ marginTop: 20 }}>
       {section.enrolled && <button type="button" data-testid="classroom-own-records" onClick={() => setOwnRecords(value => !value)}>My saved section records</button>}
       {ownRecords && section.enrolled && user && <SectionStudentRecords sectionId={section.id} studentId={user.id} studentName={user.playerName} onClose={() => setOwnRecords(false)} />}
-      {section.can_manage && !section.archived_at && <><p>Share this invitation code with this section only:</p><code data-testid="classroom-join-code">{section.join_code}</code></>}
+      {section.can_manage && !section.archived_at && <><p>Share this invitation code with this section only:</p><code data-testid="classroom-join-code">{section.join_code?.toUpperCase()}</code></>}
       <SectionStandings key={section.id} />
     </div>}
     {deleteTarget && <DeleteSectionDialog key={deleteTarget.id} section={deleteTarget} onDelete={removeSection} onClose={() => setDeleteTarget(null)} />}

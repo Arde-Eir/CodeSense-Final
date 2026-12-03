@@ -130,6 +130,29 @@ test('the selected public-page buttons retain account, sign-in, and welcome navi
   }
 })
 
+test('new student and professional accounts start in their recommended workspace and can choose the dashboard', async () => {
+  for (const [userType, destination] of [['student', '/campaign'], ['professional', '/sandbox']]) {
+    const env = await createEnvironment()
+    const auth = { isAuthenticated: true, isGuest: false, user: { id: 'new-player', playerName: 'New Player', userType, totalXP: 0 } }
+    const render = async key => {
+      await act(async () => env.root.render(React.createElement(MemoryRouter, { key, initialEntries: ['/welcome'] },
+        React.createElement(AuthContext.Provider, { value: auth }, React.createElement(Routes, null,
+          React.createElement(Route, { path: '/welcome', element: React.createElement(WelcomePage) }),
+          ...['/campaign', '/sandbox', '/home'].map(path => React.createElement(Route, { key: path, path,
+            element: React.createElement('main', { 'data-testid': `destination-${path.slice(1)}` }) })))))))
+    }
+    try {
+      await render('start')
+      await env.click('welcome-start')
+      await act(async () => new Promise(resolve => setTimeout(resolve, 550)))
+      assert.ok(env.select(`destination-${destination.slice(1)}`))
+      await render('dashboard')
+      await env.click('welcome-home')
+      assert.ok(env.select('destination-home'))
+    } finally { await env.destroy() }
+  }
+})
+
 test('landing example controls and guest Sandbox entry work together', async () => {
   const env = await createEnvironment()
   let guestEntries = 0

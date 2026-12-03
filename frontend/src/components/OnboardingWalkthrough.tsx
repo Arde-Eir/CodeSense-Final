@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { OnboardingDialog } from './OnboardingDialog'
+import type { StartingExperience } from './onboardingExperience'
 import './OnboardingWalkthrough.css'
 
 export const ONBOARD_KEY = 'cs-onboarded-v1'
@@ -38,7 +39,7 @@ const readInitialProgress = (stepCount: number): TourState => {
   }
 }
 
-const STEPS = (isAdmin: boolean, isGuest: boolean): Step[] => [
+const STEPS = (isAdmin: boolean, isGuest: boolean, experience: StartingExperience | null): Step[] => [
   {
     icon: '👋',
     title: 'Welcome to CodeSense',
@@ -50,6 +51,7 @@ const STEPS = (isAdmin: boolean, isGuest: boolean): Step[] => [
           workspace. This replay gives you the shortest path through analysis,
           quests, progress, and profile tools.
         </p>
+        {experience && <p>{experience.introduction}</p>}
         <p style={{ color: '#8b949e', fontSize: 12, marginTop: 10 }}>
           Opening a feature shrinks the tour into a small guide so you can try the
           page. Review the same step or continue when you are ready.
@@ -57,6 +59,7 @@ const STEPS = (isAdmin: boolean, isGuest: boolean): Step[] => [
       </>
     ),
     takeaways: ['Replay anytime from the profile menu', 'Open features and try them as you learn', 'Minimize to pause; End tour finishes it'],
+    action: experience?.primaryAction,
   },
   {
     icon: '🏠',
@@ -217,7 +220,7 @@ const STEPS = (isAdmin: boolean, isGuest: boolean): Step[] => [
         </p>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9, color: '#c9d1d9', fontSize: 13 }}>
           <li><b>Tutorials</b> — multi-step interactive quests (progress auto-saves).</li>
-          <li><b>User Manual</b> — 19 sections covering every feature, every rule code, every keyboard shortcut.</li>
+          <li><b>User Manual</b> — feature guides, rule definitions, account access and keyboard shortcuts.</li>
         </ul>
         <p style={{ color: '#8b949e', fontSize: 12 }}>
           Both are always reachable from the 👤 Profile dropdown (top right).
@@ -237,18 +240,17 @@ const STEPS = (isAdmin: boolean, isGuest: boolean): Step[] => [
             <>
               <p>
                 As an admin you can reach <b>/admin</b> via the profile
-                dropdown. Five tabs: <b>Dashboard · Users · Audit Logs ·
-                Maintenance · Announcements</b>.
+                dropdown. Its sections include <b>Dashboard · Users · Admin requests · Audit Logs ·
+                Maintenance · Announcements · Quest Builder · Analyzer Studio</b>.
               </p>
               <p>
-                The <b>Preview</b> action impersonates a user (read-only — your
-                admin powers are suspended while previewing). Ban / Unban /
-                Toggle-Admin all require RLS policies — see the User Manual
-                section "Signup, CAPTCHA & Ban Handling" for the SQL.
+                <b>View Progress</b> opens a read-only learner snapshot. Under <b>Admin requests</b>,
+                review a Professional account’s reason and approve or reject it with a note.
+                Approval grants full administrator access. Live help requires the learner’s consent.
               </p>
             </>
           ),
-          takeaways: ['Preview users without keeping admin powers', 'Review audit logs', 'Publish announcements'],
+          takeaways: ['Review access requests before granting permissions', 'Inspect learner progress without changing accounts', 'Review audit logs and publish announcements'],
           action: { label: 'Open Admin Panel →', path: '/admin' },
         } as Step,
       ]
@@ -277,13 +279,14 @@ const STEPS = (isAdmin: boolean, isGuest: boolean): Step[] => [
 export const OnboardingWalkthrough: React.FC<{
   isAdmin: boolean
   isGuest: boolean
+  experience: StartingExperience | null
   backgroundRef: RefObject<HTMLDivElement | null>
   startError: string | null
   onFinish: () => void
-}> = ({ isAdmin, isGuest, backgroundRef, startError, onFinish }) => {
+}> = ({ isAdmin, isGuest, experience, backgroundRef, startError, onFinish }) => {
   const navigate = useNavigate()
   const location = useLocation()
-  const steps = STEPS(isAdmin, isGuest)
+  const steps = STEPS(isAdmin, isGuest, experience)
   const [state, setState] = useState<TourState>(() => startError
     ? { progress: null, error: startError }
     : readInitialProgress(steps.length))

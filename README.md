@@ -1,6 +1,6 @@
 # CodeSense
 
-CodeSense is a browser-based C++ logic analysis mentor for students. This CS Expo source submission contains a React frontend, an Express analysis API, and automated tests with SQL fixtures. It requires internet access and a provisioned Supabase project for the full application; it is not a self-contained offline DVD application.
+CodeSense is a browser-based C++ logic analysis mentor for students and professionals. This CS Expo source submission contains a React frontend, an Express analysis API, and automated tests with SQL fixtures. It requires internet access and a provisioned Supabase project for the full application; it is not a self-contained offline DVD application.
 
 ## Main features
 
@@ -10,14 +10,16 @@ Separate Word manuals are available in [Codebase User Manual](manuals/CodeSense_
 - A sandbox with Monaco code editing, token/AST/flow visualization, and XP rewards.
 - Campaign lessons, hints, quizzes, matching, ordering, code-fill, and balloon-pop games.
 - Player accounts, profiles, progress, leaderboards, and notifications.
+- Student and Professional starting recommendations across signup, the welcome page, dashboard and tour; both learning modes remain available and the preference can be changed in profile settings.
+- Shared signup, recovery and password-change requirements: at least eight characters, spaces/passphrases allowed, common-password rejection and free breached-password checks.
 - Optional professor-managed sections with independent student progress, XP, records, section leaderboards, enrollment codes, and read-only term archives. See the section setup and lifecycle instructions below.
-- Administrator tools for users, quests (including PDF text import), announcements, settings, audits, consent-based live learner help, and Analyzer Studio for testing and publishing compatible grammar revisions.
+- Administrator tools for users, Professional admin-access requests, quests (including PDF text import), announcements, settings, audits, consent-based live learner help, and Analyzer Studio for testing and publishing compatible grammar revisions.
 
 ## Technologies
 
 - Frontend: React 19, TypeScript 5.9, Vite 7, React Router 7, Monaco Editor, React Flow (@xyflow/react), CSS/PostCSS/Autoprefixer, and PDF.js.
 - Backend: Node.js, Express 5, TypeScript, Peggy 3 (C++ grammar), and Standard Webhooks (registration signature verification).
-- Services: Supabase Auth, PostgreSQL, Storage, and Realtime; Google reCAPTCHA v3; optional Sentry error reporting and source-map uploads.
+- Services: Supabase Auth, PostgreSQL, Storage, and Realtime; Google reCAPTCHA v3; the free Pwned Passwords range API; optional Sentry error reporting and source-map uploads.
 - Checks: ESLint, TypeScript, Node's test runner, jsdom/Vite component tests, and PGlite PostgreSQL integration tests.
 
 Exact dependency versions are recorded in the three package-lock.json files. There is no C++ compiler dependency: the backend analyzes the supported grammar rather than compiling arbitrary C++ programs. Unsupported C++ syntax may be rejected.
@@ -29,6 +31,7 @@ Exact dependency versions are recorded in the three package-lock.json files. The
 package.json                 root verification/build scripts and PGlite test dependency
 backend/
   .env.example               backend configuration template
+  database/                  additive administrator-request and classroom migrations
   grammar/cpp.pegjs           C++ parser grammar (source of parser.js)
   src/server.ts              Express API entry point and serverless app export
   src/instrument.ts          optional Sentry initialization
@@ -54,7 +57,8 @@ frontend/
   src/types/                 frontend data types
   tests/                     component and notification integration tests
 scripts/scan-secrets.mjs      source secret-pattern scan (does not scan real local env files)
-tests/                       profile access and shared login limit integration tests
+scripts/configure-password-policy.mjs  configure supported Supabase Free Auth password settings
+tests/                       profile/admin access, classrooms, grammar and login limit tests
   fixtures/sql/              SQL required by the database integration tests
 ```
 
@@ -127,7 +131,7 @@ Backend dev/start scripts load backend/.env.local when present. Hosting environm
 
 **Database bootstrap is incomplete in this repository.** It assumes an existing Supabase application schema, policies, functions, triggers, and content. No full baseline schema or sanitized lesson/quest seed is supplied, so the SQL test fixtures alone cannot initialize the full application. Obtain a reviewed schema-only baseline and non-personal demonstration content from the project maintainers before attempting a new full installation. Do not use test fixture tables as the application schema.
 
-Source references include users, player_profiles, quests, mission_progress, reports, activity_log, announcements, system_settings, level_info, admin_audit_log, notification_receipts, and support_sessions, plus related RPCs and policies. Profile media uses the Avatars Storage bucket. Accounts require Supabase Auth; frontend route guards must be backed by database RLS and Storage policies.
+Source references include users, player_profiles, quests, mission_progress, reports, activity_log, announcements, system_settings, level_info, admin_audit_log, notification_receipts, admin_access_requests, classroom tables, and support_sessions, plus related RPCs and policies. Profile media uses the Avatars Storage bucket. Accounts require Supabase Auth; frontend route guards must be backed by database RLS and Storage policies.
 
 The tests/fixtures/sql directory contains the notification receipts and private-profile SQL needed by the retained PostgreSQL integration tests. These fixtures are executed only against the synthetic test databases; no supabase/ deployment folder is included. They do not supply the full application schema or provision a Supabase project.
 
@@ -135,15 +139,19 @@ Registration requires Google reCAPTCHA v3 keys registered for the frontend hosts
 
 Forgot-secret-code recovery uses the registered email address. Allow http://localhost:5173/reset-password, http://localhost:4173/reset-password, and the deployed frontend's /reset-password URL in Supabase Authentication URL Configuration. Email delivery requires working Supabase Auth email settings. Player-name sign-in additionally requires a nonempty backend SUPABASE_SECRET_KEY; password recovery does not supply or replace that backend configuration.
 
+Signup, password recovery and profile password changes share the password policy in [passwordPolicy.ts](frontend/src/services/passwordPolicy.ts). Passwords require at least eight Unicode characters and at most 72 UTF-8 bytes; spaces and passphrases are preserved. Signup and recovery show length, common-password and confirmation requirements while typing, with show/hide controls. Breach checks use the free Pwned Passwords range API at submission time and block submission if verification fails. Only the first five characters of a SHA-1 hash are sent; passwords and full hashes are not sent to this service. Supabase Free does not provide native leaked-password protection, so these application checks cannot prevent direct Auth API requests. To apply the supported Auth settings, set `SUPABASE_PROJECT_REF` and `SUPABASE_ACCESS_TOKEN` in your terminal session, then run `npm run auth:configure-passwords`. This sets the eight-character minimum and removes required character classes without enabling paid features. The access token is an administrative personal access token, separate from browser and backend API keys; never put it in frontend environment files.
+
 Google Fonts, jsDelivr admin styling/icons, Google reCAPTCHA, and the Monaco loader's CDN resources require network access. Sentry is optional. Live support also requires database objects not fully defined by the SQL test fixtures.
+
+Apply [admin_access_requests.sql](backend/database/admin_access_requests.sql) before deploying Professional administrator-access requests. It requires the existing private-profile security setup, including `codesense_private.is_admin()`. The migration stores request and review history, restricts request visibility, and grants administrator access atomically with an authorized approval. Professionals open **Request admin access** in the dashboard profile menu and submit a reason (20–1,000 characters). Existing administrators review requests under **Admin requests** and approve or reject with a note (5–500 characters); applicants cannot review their own requests. Applicants can refresh their status, view the review note and apply again after rejection. After approval, **Open admin panel** reloads the account session to recognize the new permission. This permission is separate from professor access.
 
 ### Sections and student records
 
-On an existing application database, apply [classrooms.sql](backend/database/classrooms.sql) once, then [classroom_section_actions.sql](backend/database/classroom_section_actions.sql) and [classroom_student_controls.sql](backend/database/classroom_student_controls.sql). Existing classroom installations can apply the latter scripts to enable section deletion and student controls. These are additions to the existing application schema, not a complete blank-project bootstrap. Set `VITE_CLASSROOMS_ENABLED=true` in the frontend environment and restart development or rebuild the preview/deployment.
+On an existing application database, apply [classrooms.sql](backend/database/classrooms.sql) once, then [classroom_section_actions.sql](backend/database/classroom_section_actions.sql), [classroom_student_controls.sql](backend/database/classroom_student_controls.sql) and [classroom_join_codes.sql](backend/database/classroom_join_codes.sql). Existing classroom installations can apply the latter scripts to enable section deletion, student controls and six-character invitation codes. These are additions to the existing application schema, not a complete blank-project bootstrap. Set `VITE_CLASSROOMS_ENABLED=true` in the frontend environment and restart development or rebuild the preview/deployment.
 
 Open the dashboard profile menu → **Sections & records**. A system administrator can grant or revoke professor access using an existing account's player name. Professor access is a separate database permission; selecting the Professional profile category does not grant it. Professors manage their own sections without receiving global administrator access; system administrators can manage all sections. Students see joining and their own section access, without professor management controls.
 
-Create a fresh section with its block name and academic term, then share its invitation code with the intended students. Joining a new section starts its campaign progress, XP and analysis counts fresh while retaining earlier section records. Sections share the lesson library; they do not create independent copies of campaign content. Open a section to use its progress and leaderboard, or choose **Switch to personal practice** in the profile menu to return to personal records and the global leaderboard. Professors can review section standings and authorized student records.
+Create a fresh section with its block name and academic term, then share its six-character invitation code with the intended students. New codes use letters and numbers, omit ambiguous I/O/0/1, and accept either case. Existing 32-character codes remain valid. Joining a new section starts its campaign progress, XP and analysis counts fresh while retaining earlier section records. Sections share the lesson library; they do not create independent copies of campaign content. Open a section to use its progress and leaderboard, or choose **Switch to personal practice** in the profile menu to return to personal records and the global leaderboard. Professors can review section standings and authorized student records.
 
 Each managed section card has **Preserve** and **Delete** actions. Preserve is archiving: it retains records and standings for review and stops new enrollment and activity saves. It does not delete data or reset students. Delete requires typing the section's exact name and permanently removes its enrollments, campaign progress, XP, standings and saved analyses. Student accounts, personal-practice records and other sections remain separate. Deleting the selected section returns the current workspace to personal practice. The database checks manager permissions and performs deletion in one transaction; a minimal deletion request receipt makes automatic retries idempotent.
 
@@ -219,18 +227,19 @@ Preview normally uses http://localhost:4173. Keep VITE_API_BASE_URL set to the r
 
 | Command (from project root) | Effect |
 | --- | --- |
-| npm run check | Secret scan, frontend lint, frontend/backend builds (including TypeScript checks), backend API tests, profile-security database tests, and frontend tests. |
+| npm run check | Secret scan, frontend lint, frontend/backend builds (including TypeScript checks), backend API tests, security/database tests, and frontend tests. |
 | npm run scan:secrets | Scan source for selected secret patterns; this is not a complete credential audit. |
 | npm run lint | Frontend ESLint. No separate backend lint command is defined. |
 | npm run build | Build frontend/dist and backend/dist, regenerating the parser. |
 | npm run build:frontend | Frontend TypeScript project check and Vite production build. |
 | npm run build:backend | Clean backend/dist, regenerate parser, compile TypeScript, and copy parser output. |
 | npm --prefix backend test | Backend HTTP integration tests; build the backend first. |
-| npm --prefix frontend test | Frontend component tests and notification receipt PostgreSQL tests. |
-| npm run test:security | Profile isolation, admin permissions, and login limit PostgreSQL tests. |
+| npm --prefix frontend test | Frontend component, Auth HTTP workflow, breached-password lookup, administrator-request and notification receipt tests. |
+| npm run test:security | Profile isolation, admin-request permissions, login limits, classroom lifecycle and analyzer grammar PostgreSQL tests. |
+| npm run auth:configure-passwords | Apply supported free-tier password settings using terminal-only Supabase management credentials. |
 | npm --prefix backend run build:parser | Regenerate the committed parser from grammar/cpp.pegjs. |
 
-Database tests use in-process PGlite with synthetic fixtures; no hosted Supabase credentials or running PostgreSQL server are needed. Frontend tests load placeholder configuration from frontend/.env.example; install backend dependencies as well for the local API workflow tests. The workflow tests replace browser-only editor/graph surfaces and simulate the authentication context; they do not verify a real browser or hosted login. These checks do not verify a deployed database, reCAPTCHA, email delivery, Storage, or live support. CI runs npm run check, including frontend tests. HTTP integration tests start local listeners, so those tests require permission to bind local ports.
+Database tests use in-process PGlite with synthetic fixtures; no hosted Supabase credentials or running PostgreSQL server are needed. Frontend tests load placeholder configuration from frontend/.env.example; install backend dependencies as well for the local API workflow tests. Password tests require internet access to the real free Pwned Passwords API and do not create hosted accounts. The workflow tests replace browser-only editor/graph surfaces and simulate the authentication context; they do not verify a real browser or hosted login. These checks do not verify a deployed database, reCAPTCHA, email delivery, Storage, or live support. CI runs npm run check, including frontend tests. HTTP integration tests start local listeners, so those tests require permission to bind local ports.
 
 The analyzer supports simple object-like numeric macros, not a complete C++ preprocessor. Numerical analysis uses a simplified model rather than a target compiler ABI. sizeof results remain symbolic with an explicit warning; no target-specific byte size is assumed.
 
@@ -248,6 +257,8 @@ Before signing off on turnover:
 
 - Confirm that the client can access the agreed hosting and Supabase administration accounts and understands how to configure, build, start, and update the system.
 - Demonstrate registration, player-name sign-in, email recovery, Sandbox analysis, campaign completion, saved progress, and the personal-practice global leaderboard on the target deployment.
+- Verify the eight-character native Auth minimum, matching signup/recovery/password-change validation, email confirmation settings, and the Student/Professional starting recommendations.
+- Demonstrate a Professional requesting administrator access and an existing administrator rejecting and approving disposable requests, with status updates and review notes.
 - Demonstrate professor access, section creation and joining, fresh section progress, section standings, student record review, Preserve, and Delete. Use a disposable test section for permanent deletion.
 - Verify student, professor, and administrator permissions using separate accounts, including database row-level security and Storage access.
 - Run the documented automated checks and test the intended simultaneous classroom workload on the target deployment. Record results, unresolved issues, analyzer limitations, and any features that remain disabled.

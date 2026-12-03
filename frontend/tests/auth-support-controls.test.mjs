@@ -89,6 +89,30 @@ for (const [Page, fields] of [[LoginPage, ['login-secret-code']], [SignupPage, [
   })
 }
 
+test('signup password requirements react to Unicode length, common passwords and matching passphrases while typing', async () => {
+  const container = dom.window.document.createElement('div')
+  dom.window.document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(React.createElement(MemoryRouter, null,
+      React.createElement(AuthContext.Provider, { value: account }, React.createElement(SignupPage)))))
+    const password = dom.window.document.getElementById('signup-password')
+    const confirmation = dom.window.document.getElementById('signup-confirm-password')
+    await fill(password, '🐈'.repeat(4))
+    assert.equal(select('signup-password-length').dataset.met, 'false')
+    await fill(password, 'PASSWORD')
+    assert.equal(select('signup-password-length').dataset.met, 'true')
+    assert.equal(select('signup-password-common').dataset.met, 'false')
+    await fill(password, 'a unique space filled passphrase')
+    await fill(confirmation, 'a different passphrase')
+    assert.equal(select('signup-password-common').dataset.met, 'true')
+    assert.equal(select('signup-password-match').dataset.met, 'false')
+    await fill(confirmation, 'a unique space filled passphrase')
+    assert.equal(select('signup-password-match').dataset.met, 'true')
+    assert.equal(password.value, 'a unique space filled passphrase')
+  } finally { await act(async () => root.unmount()); container.remove() }
+})
+
 test('learner chat keeps its draft and new messages while hidden and can send after reopening', async () => {
   const container = dom.window.document.createElement('div')
   dom.window.document.body.append(container)

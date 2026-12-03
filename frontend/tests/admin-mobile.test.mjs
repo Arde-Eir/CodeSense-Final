@@ -14,6 +14,7 @@ const { AdminUsersTab, AdminAuditTab } = await server.ssrLoadModule('/src/pages/
 const items = [
   { id: 'dashboard', label: 'Dashboard', icon: 'ti ti-dashboard' },
   { id: 'users', label: 'Users', icon: 'ti ti-users' },
+  { id: 'access-requests', label: 'Admin requests', icon: 'ti ti-user-check' },
   { id: 'audit', label: 'Audit Logs', icon: 'ti ti-clipboard-list' },
   { id: 'maintenance', label: 'Maintenance', icon: 'ti ti-settings' },
   { id: 'announcements', label: 'Announcements', icon: 'ti ti-speakerphone' },

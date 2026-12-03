@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { signInPlayer } from './playerLogin'
+import { validateNewPassword } from './passwordPolicy'
 import type { ExplorerProfile } from '@/types'
 
 export const DatabaseService = {
@@ -61,6 +62,7 @@ export const DatabaseService = {
     if (!recaptchaToken.trim()) {
       throw new TypeError('reCAPTCHA verification is required. Please submit the registration form again.')
     }
+    await validateNewPassword(secretCode)
     try {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -102,9 +104,6 @@ export const DatabaseService = {
           throw new Error('USERNAME_TAKEN')
         }
 
-        if (msg.includes('database error saving new user') || msg.includes('unexpected_failure')) {
-          throw new Error('SERVER_ERROR')
-        }
         if (msg.includes('error sending confirmation email') || msg.includes('confirmation email')) {
           throw new Error('CONFIRMATION_EMAIL_FAILED')
         }

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { validateNewPassword } from './passwordPolicy'
 
 /** Recovery email uses the public Auth API; it does not require a backend secret key. */
 export async function requestPasswordRecovery(email: string, origin: string): Promise<void> {
@@ -15,8 +16,8 @@ export async function requestPasswordRecovery(email: string, origin: string): Pr
 }
 
 export async function saveRecoveredPassword(password: string, confirmation: string): Promise<void> {
-  if (password.length < 8 || password.length > 128) throw new RangeError('The new secret code must contain 8–128 characters.')
   if (password !== confirmation) throw new TypeError('The new secret codes do not match.')
+  await validateNewPassword(password)
   const verified = await supabase.auth.getUser()
   if (verified.error || !verified.data.user) throw new Error(`Your recovery session is invalid or expired: ${verified.error?.message ?? 'No authenticated account was returned.'} Request a new reset email.`)
   for (let attempt = 1; attempt <= 2; attempt++) {

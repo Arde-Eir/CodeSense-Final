@@ -1,0 +1,15 @@
+.access-request-page { min-height: 100dvh; padding: 32px 16px; background: #0d1117; color: #e6edf3; font: 15px/1.6 system-ui, sans-serif; }
+.access-request-card { max-width: 720px; margin: 0 auto; padding: 24px; background: #161b22; border: 1px solid #3c4655; border-radius: 14px; overflow-wrap: anywhere; }
+.access-request-card a { color: #9ed0ff; }
+.access-request-card label, .admin-access-review-dialog label { display: block; margin: 16px 0 6px; font-weight: 600; }
+.access-request-card textarea, .admin-access-review-dialog textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #61748c; border-radius: 8px; font: inherit; resize: vertical; }
+.access-request-card textarea { background: #0d1117; color: #fff; }
+.access-request-card button { min-height: 42px; padding: 9px 16px; border: 1px solid #4da85f; border-radius: 8px; background: #238636; color: #fff; font: inherit; cursor: pointer; }
+.access-request-card button:disabled { opacity: .6; cursor: default; }
+.access-request-card [role=alert] { color: #ffb4b4; }
+.access-request-status, .access-request-record { margin: 18px 0; padding: 16px; border: 1px solid #61748c; border-radius: 10px; overflow-wrap: anywhere; }
+.access-request-status h2, .access-request-record h4 { margin: 0 0 10px; }
+.admin-access-review-dialog { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); box-sizing: border-box; padding: 24px; border: 1px solid #61748c; border-radius: 12px; background: #fff; color: #182433; overflow-wrap: anywhere; }
+.admin-access-review-dialog::backdrop { background: #000a; }
+.admin-access-review-dialog [role=alert] { color: #a51d2d; }
+.access-review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }

@@ -10,6 +10,7 @@ const bannedAdminId = '10000000-0000-0000-0000-000000000004';
 const newId = '10000000-0000-0000-0000-000000000005';
 const prepareSql = await readFile(new URL('./fixtures/sql/202610220001_prepare_private_profiles.sql', import.meta.url), 'utf8');
 const restrictSql = await readFile(new URL('./fixtures/sql/202610220002_restrict_private_profiles.sql', import.meta.url), 'utf8');
+const adminAccessSql = await readFile(new URL('../backend/database/admin_access_requests.sql', import.meta.url), 'utf8');
 
 /** Execute the migrations against PostgreSQL with Supabase's JWT role model. */
 async function createDatabase() {
@@ -134,6 +135,72 @@ test('profile creation cannot assign administrator or ban fields, while ordinary
   } finally {
     await database.close();
   }
+});
+
+test('Professional access requests require an existing administrator decision and preserve private, idempotent review records', async () => {
+  const database = await createDatabase();
+  const first = '70000000-0000-0000-0000-000000000001';
+  const second = '70000000-0000-0000-0000-000000000002';
+  const third = '70000000-0000-0000-0000-000000000003';
+  const reason = 'I will help maintain lessons and manage user support.';
+  const submit = (actor, id) => queryAs(database, 'authenticated', actor, 'select public.request_admin_access($1,$2) as id', [id, reason]);
+  const approve = (actor, id) => queryAs(database, 'authenticated', actor, 'select public.approve_admin_access_request($1,$2)', [id, 'Approved for platform maintenance.']);
+  const reject = (actor, id) => queryAs(database, 'authenticated', actor, 'select public.reject_admin_access_request($1,$2)', [id, 'Please provide more information about your responsibilities.']);
+  const list = actor => queryAs(database, 'authenticated', actor, 'select public.list_my_admin_access_requests(0) as value', []);
+  const listAll = actor => queryAs(database, 'authenticated', actor, 'select public.list_admin_access_requests(0) as value', []);
+  try {
+    await database.exec(adminAccessSql);
+    await database.exec(adminAccessSql);
+    await queryAs(database, 'authenticated', otherId, "update public.users set user_type='professional' where id=$1", [otherId]);
+    await queryAs(database, 'authenticated', newId, 'insert into public.users(id,email,playername,user_type) values($1,$2,$3,$4)', [newId, 'new@example.invalid', 'New Professional', 'professional']);
+    await assert.rejects(submit(learnerId, first), /Only Professional accounts/);
+    await assert.rejects(submit(bannedAdminId, first), /active account/);
+    await assert.rejects(queryAs(database, 'anon', '', 'select public.request_admin_access($1,$2)', [first, reason]), { code: '42501' });
+    assert.equal((await submit(otherId, first)).rows[0].id, first);
+    assert.equal((await submit(otherId, first)).rows[0].id, first);
+    await assert.rejects(submit(otherId, second), /already have a pending/);
+    await assert.rejects(submit(newId, first), /different administrator-access request/);
+    await submit(newId, second);
+    assert.equal((await list(otherId)).rows[0].value.total, 1);
+    assert.equal((await listAll(adminId)).rows[0].value.total, 2);
+    await assert.rejects(listAll(otherId), /Only an existing active administrator/);
+    assert.equal((await list(learnerId)).rows[0].value.total, 0);
+    await assert.rejects(queryAs(database, 'anon', '', 'select * from public.admin_access_requests', []), { code: '42501' });
+    for (const actor of [otherId, adminId]) {
+      await assert.rejects(queryAs(database, 'authenticated', actor, "update public.admin_access_requests set status='approved' where id=$1", [first]), { code: '42501' });
+    }
+    await assert.rejects(approve(otherId, first), /Only an existing active administrator/);
+    await assert.rejects(approve(bannedAdminId, first), /Only an existing active administrator/);
+    await queryAs(database, 'authenticated', adminId, 'update public.users set is_admin=true where id=$1', [otherId]);
+    await assert.rejects(approve(otherId, first), /cannot review your own/);
+    await queryAs(database, 'authenticated', adminId, 'update public.users set is_admin=false where id=$1', [otherId]);
+    await assert.rejects(queryAs(database, 'authenticated', adminId, 'select public.approve_admin_access_request($1,$2)', [first, '']), /review note/);
+    await approve(adminId, first);
+    const approved = (await list(otherId)).rows[0].value.rows.find(row => row.id === first);
+    assert.equal(approved.status, 'approved');
+    assert.equal(approved.reviewer_id, adminId);
+    assert.equal(approved.review_note, 'Approved for platform maintenance.');
+    assert.ok(approved.reviewed_at);
+    assert.equal((await database.query('select is_admin from public.users where id=$1', [otherId])).rows[0].is_admin, true);
+    await approve(adminId, first);
+    assert.equal((await list(otherId)).rows[0].value.rows.find(row => row.id === first).reviewed_at, approved.reviewed_at);
+    await assert.rejects(reject(adminId, first), /already been reviewed/);
+    await queryAs(database, 'authenticated', adminId, 'update public.users set is_admin=false where id=$1', [otherId]);
+    await approve(adminId, first);
+    assert.equal((await database.query('select is_admin from public.users where id=$1', [otherId])).rows[0].is_admin, false);
+    await reject(adminId, second);
+    await reject(adminId, second);
+    assert.equal((await list(newId)).rows[0].value.rows[0].status, 'rejected');
+    assert.equal((await database.query('select is_admin from public.users where id=$1', [newId])).rows[0].is_admin, false);
+    await submit(newId, third);
+    await queryAs(database, 'authenticated', newId, "update public.users set user_type='student' where id=$1", [newId]);
+    await assert.rejects(approve(adminId, third), /active Professional account/);
+    await queryAs(database, 'authenticated', adminId, "update public.users set user_type='professional', is_banned=true where id=$1", [newId]);
+    await assert.rejects(approve(adminId, third), /active Professional account/);
+    await reject(adminId, third);
+    assert.equal((await list(newId)).rows[0].value.total, 0);
+    assert.equal((await listAll(adminId)).rows[0].value.total, 3);
+  } finally { await database.close(); }
 });
 
 test('shared login limits protect both player names and IP addresses and cannot be called by clients', async () => {

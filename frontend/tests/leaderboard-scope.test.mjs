@@ -10,6 +10,7 @@ import { createServer } from 'vite'
 const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom' })
 after(() => server.close())
 const { LeaderboardPage } = await server.ssrLoadModule('/src/pages/app/LeaderboardPage.tsx')
+const { HomeDashboard } = await server.ssrLoadModule('/src/pages/app/HomeDashboard.tsx')
 const { AuthContext } = await server.ssrLoadModule('/src/components/AuthContext.ts')
 const { ClassroomContext } = await server.ssrLoadModule('/src/components/ClassroomState.ts')
 
@@ -25,6 +26,25 @@ const section = {
   sandbox_runs: 0, quests_completed: 0,
 }
 const unexpectedAction = async () => { throw new Error('Rendering leaderboard scope must not change the selected environment.') }
+
+test('dashboard starting links follow the profile category while both learning modes remain available', () => {
+  for (const [userType, primary, secondary] of [['student', '/campaign', '/tutorials'], ['professional', '/sandbox', '/campaign']]) {
+    const markup = renderToString(React.createElement(MemoryRouter, null,
+      React.createElement(AuthContext.Provider, { value: { user: { ...user, userType }, isGuest: false, isAdmin: false } },
+        React.createElement(ClassroomContext.Provider, { value: {
+          enabled: true, isProfessor: false, section: null,
+          selectSection: unexpectedAction, refreshSection: unexpectedAction,
+        } }, React.createElement(HomeDashboard)))))
+    const dom = new JSDOM(markup)
+    try {
+      assert.equal(dom.window.document.querySelector('[data-testid="home-recommended-start"]').getAttribute('href'), primary)
+      assert.equal(dom.window.document.querySelector('[data-testid="home-recommended-secondary"]').getAttribute('href'), secondary)
+      assert.equal(dom.window.document.querySelector('[data-testid="home-starting-profile"]').getAttribute('href'), '/profile')
+      assert.equal(dom.window.document.querySelector('[data-testid="home-explore-sandbox"]').disabled, false)
+      assert.equal(dom.window.document.querySelector('[data-testid="home-learn-campaign"]').disabled, false)
+    } finally { dom.window.close() }
+  }
+})
 
 test('personal practice keeps the global leaderboard with classrooms enabled and restores it after leaving a section', () => {
   for (const selected of [null, section, null]) {

@@ -129,7 +129,14 @@ test('public Sandbox preview analyzes without a guest session, preserves saved d
     await render('/sandbox/preview')
     assert.ok(select('sandbox-preview'))
     assert.notEqual(select('review-editor').value, 'Saved account source')
-    await act(async () => select('sandbox-analyze').click())
+    const analysisRequest = once(proxy, 'request', { signal: AbortSignal.timeout(45_000) })
+    await act(async () => {
+      select('sandbox-analyze').click()
+      const [request, response] = await analysisRequest
+      assert.equal(request.url, '/api/analyze')
+      await once(response, 'finish', { signal: AbortSignal.timeout(45_000) })
+      assert.equal(response.statusCode, 200)
+    })
     for (let attempt = 0; attempt < 200 && select('sandbox-analyze').disabled; attempt++) {
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)) })
     }

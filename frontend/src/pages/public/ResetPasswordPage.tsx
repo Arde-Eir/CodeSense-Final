@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '@/services/supabase'
 import { saveRecoveredPassword } from '@/services/passwordRecovery'
+import { PasswordInput } from '@/components/PasswordInput'
+import { PasswordRequirements } from '@/components/PasswordRequirements'
 import './PasswordRecovery.css'
 
 export default function ResetPasswordPage(): ReactElement {
@@ -39,8 +41,9 @@ export default function ResetPasswordPage(): ReactElement {
           .catch(caught => setError(caught instanceof Error ? caught.message : String(caught)))
           .finally(() => { submitting.current = false; setBusy(false) })
       }}>
-        <label htmlFor="recovery-password">New secret code</label><input id="recovery-password" data-testid="recovery-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy} value={password} onChange={event => setPassword(event.target.value)} />
-        <label htmlFor="recovery-confirmation">Confirm new secret code</label><input id="recovery-confirmation" data-testid="recovery-confirmation" type="password" autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy} value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+        <label htmlFor="recovery-password">New secret code</label><PasswordInput id="recovery-password" visibilityLabel="new secret code" data-testid="recovery-password" autoComplete="new-password" aria-describedby="recovery-password-requirements" required disabled={busy} value={password} onChange={event => setPassword(event.target.value)} />
+        <label htmlFor="recovery-confirmation">Confirm new secret code</label><PasswordInput id="recovery-confirmation" visibilityLabel="confirmation code" data-testid="recovery-confirmation" autoComplete="new-password" aria-describedby="recovery-password-requirements" required disabled={busy} value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+        <PasswordRequirements id="recovery-password" password={password} confirmation={confirmation} />
         <button type="submit" data-testid="recovery-save-password" disabled={busy}>{busy ? 'Updating secret code…' : 'Save new secret code'}</button>
       </form>}
     {!saved && <p><Link to="/forgot-password">Request a new reset link</Link></p>}

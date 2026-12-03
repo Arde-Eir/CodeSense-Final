@@ -65,6 +65,8 @@ const ROLES_MATRIX: { feature: string; tiers: Record<string, boolean> }[] = [
   { feature: 'Progress report',                 tiers: { Guest: false, Student: true,  Professional: true,  Admin: true  } },
   { feature: 'Leaderboard',                     tiers: { Guest: true,  Student: true,  Professional: true,  Admin: true  } },
   { feature: 'Profile settings',                tiers: { Guest: false, Student: true,  Professional: true,  Admin: true  } },
+  { feature: 'Request administrator access',    tiers: { Guest: false, Student: false, Professional: true, Admin: false } },
+  { feature: 'Approve or reject access requests', tiers: { Guest: false, Student: false, Professional: false, Admin: true } },
   { feature: 'Admin Panel (management / live help)', tiers: { Guest: false, Student: false, Professional: false, Admin: true  } },
   { feature: 'System metrics',                  tiers: { Guest: false, Student: false, Professional: false, Admin: true  } },
   { feature: 'Global user data',                tiers: { Guest: false, Student: false, Professional: false, Admin: true  } },
@@ -514,6 +516,8 @@ const SECTIONS: ManualSection[] = [
             [<b>📚 Learn</b>,       '5-step rank progression path + how-to-earn-XP cheat sheet.'],
           ]}
         />
+        <p>Student profiles are guided toward lessons and Campaign practice. Professional profiles are guided toward Sandbox analysis and independent practice. The welcome page, opening tour step and dashboard suggest a starting activity based on this preference. Change it under Settings and save your preferences; both learning modes remain available, and teaching permissions are managed separately.</p>
+        <p>Professional accounts can choose <b>Request admin access</b> from the dashboard account menu, submit a reason and check their request status. Existing administrators review requests under <b>Admin Panel → Admin requests</b> and record a decision note. Approval grants full administrator access; rejection keeps existing permissions. After approval, use the request page’s <b>Open Admin Panel</b> link to load the updated permissions. Only one request can be pending at a time.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Avatar & banner</h4>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
           <li>Click the banner to replace it. JPG/PNG/WEBP under <b>2 MB</b>.</li>
@@ -572,7 +576,7 @@ const SECTIONS: ManualSection[] = [
     summary: 'Join a class, use separate progress, and preserve or delete managed sections.',
     content: (
       <>
-        <p>When classrooms are enabled, open the dashboard profile menu and choose <b>Sections &amp; records</b>. Enter your professor’s invitation code to join. Each new section starts campaign progress, XP and analysis counts fresh. Records from earlier sections and personal practice remain separate.</p>
+        <p>When classrooms are enabled, open the dashboard profile menu and choose <b>Sections &amp; records</b>. New section invitations have six letters and numbers and accept either uppercase or lowercase entry. Existing 32-character invitations remain valid. Enter the complete invitation shared by your professor. Each new section starts campaign progress, XP and analysis counts fresh. Records from earlier sections and personal practice remain separate.</p>
         <p>Choose <b>Open section</b> to use its learning environment. Its leaderboard contains students from that section. The profile menu shows the selected environment and offers <b>Switch to personal practice</b>, where the global leaderboard remains available.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Professor and administrator access</h4>
         <p>A system administrator grants professor access to an existing player account under Sections &amp; student records. Choosing the Professional profile category does not grant this permission. Professors can create sections and manage their own students and records without global administrator privileges. Students can join sections and review permitted records; management controls are restricted to authorized accounts.</p>
@@ -601,7 +605,8 @@ const SECTIONS: ManualSection[] = [
           rows={[
             ['🔍 Search bar',          'Unified search across actions, players, quests, and your own reports (300ms debounce, AbortController-guarded).'],
             ['🔔 Bell',                'Notification dropdown with unread badge (pulsing). See §🔔 Notifications.'],
-            ['👤 Profile dropdown',    'Profile Image · Announcements · Progress · Tutorials · User Manual · About · Sections & records when enabled · Switch to personal practice when a section is selected · Admin Panel if admin · Log Out.'],
+            ['👤 Profile dropdown',    'Quick Start · Profile Image · Announcements · Progress · Tutorials · User Manual · Patch Notes · Welcome Tour · Sections & records when enabled · Switch to personal practice when a section is selected · Request admin access for Professionals without admin access · Admin Panel for admins · Log Out.'],
+            ['Recommended starting actions', 'Student profiles: Campaign and tutorials. Professional profiles: Sandbox and Campaign practice. Your saved preference updates these suggestions.'],
             ['Hero',                   'Personalised greeting with your current rank.'],
             ['Mode Cards',             'Sandbox · Campaign Mode (Campaign is locked for guests).'],
             ['🎯 Command Center',      'Quick Start (reloads last snippet) · Tutorials link · 3 stat chips · Recent Project History · User Manual / Progress shortcuts.'],
@@ -655,9 +660,11 @@ const SECTIONS: ManualSection[] = [
           rows={[
             [<b>Dashboard</b>,     '4 KPI cards (Total / Not Banned / Banned / Admins) + last 10 audit entries.'],
             [<b>Users</b>,         'Paged user list with server-side search + filter. Per-row actions: View Progress · Request Live Help · Ban/Unban · Make/Revoke Admin.'],
+            [<b>Admin requests</b>, 'Pending requests and review history. An existing admin approves or rejects with a note; approval grants full administrator access atomically.'],
             [<b>Audit Logs</b>,   'The latest 100 admin audit entries, with admin name, target, details, and timestamp.'],
             [<b>Maintenance</b>,  'Block non-admin use site-wide while keeping admin sign-in available, and edit the message.'],
             [<b>Announcements</b>,'Create / delete announcements with priority + pin. Appears instantly in the notification bell.'],
+            [<b>Quest Builder</b>, 'Create and manage campaign lessons, PDF text imports, hints, activities and rewards.'],
             [<b>Analyzer Studio</b>, 'Review supported topics, use guided language options and ready-made examples, test a draft, and publish it. Raw grammar is under Advanced. Backups & restore offers previous published versions, the CodeSense default, and downloaded backup import/export.'],
           ]}
         />
@@ -689,8 +696,8 @@ const SECTIONS: ManualSection[] = [
       <>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
           <li>Backed by the <code>system_settings</code> table (keys <code>maintenance_mode</code> and <code>maintenance_message</code>).</li>
-          <li>When ON, every authenticated page shows an orange banner with your custom message.</li>
-          <li><b>Logins still work</b> — the site isn't locked; only the banner appears.</li>
+          <li>When enabled, non-admin use is blocked with the configured maintenance message.</li>
+          <li>Administrator sign-in and account recovery remain available.</li>
           <li>Admins see a "Disable Maintenance" button directly on the banner.</li>
           <li>Upsert uses <code>onConflict: 'key'</code> so the toggle actually updates in place instead of inserting duplicates.</li>
         </ul>
@@ -725,14 +732,17 @@ const SECTIONS: ManualSection[] = [
         <DataTable
           headers={['LAYER', 'WHAT IT DOES']}
           rows={[
-            ['Math CAPTCHA',    'Random a + b where each is 1–9. Regenerates on every mount.'],
+            ['Google reCAPTCHA v3', 'A fresh token is checked by the signed Supabase registration hook. The backend validates the site, signup action, score and expiration.'],
             ['Honeypot',        'A hidden text field positioned at left: -9999px. Humans never see it; bots auto-fill it → blocked.'],
             ['Timing gate',     'Submissions within 4 seconds of form mount are rejected as automated.'],
           ]}
         />
+        <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Email and secret codes</h4>
+        <p>Use an email address you can access. The form checks its format, and Supabase email confirmation establishes inbox access when enabled. Secret codes require at least eight characters and must fit Supabase’s 72-byte limit. Spaces and passphrases are allowed. Signup and recovery show live requirements, confirmation matching and Show/Hide controls. Common and known breached passwords are rejected on submission; password changes in Profile Settings use the same policy.</p>
+        <p>The breach lookup sends only a five-character hash prefix to the free Pwned Passwords service. If verification fails after retrying, submission is blocked. Supabase Free enforces the configured minimum length but does not provide native breached-password protection; direct Auth API calls can bypass the application’s breach checks.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Privacy (Philippine DPA / RA 10173)</h4>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
-          <li>Four-checkbox consent modal (collection · processing · rights · retention) gates the Create Account button.</li>
+          <li>Signup requires agreement to the Data Privacy Policy. Its policy dialog includes acknowledgments for collection, processing, rights and retention.</li>
           <li>Lists every piece of data collected, third parties, retention period, and your eight data-subject rights.</li>
           <li>Appeal email: <code>privacy@codesense.app</code>.</li>
         </ul>
@@ -812,7 +822,7 @@ const SECTIONS: ManualSection[] = [
         <ol style={{ paddingLeft: 20, lineHeight: 1.9 }}>
           <li>On the login page, choose <b>Forgot your secret code?</b></li>
           <li>Enter the email address registered to your account and request a reset email.</li>
-          <li>Open the recovery link on the intended CodeSense site. Enter and confirm a new secret code of 8–128 characters.</li>
+          <li>Open the recovery link on the intended CodeSense site. Enter and confirm a unique secret code of at least 8 characters, within 72 bytes. Spaces and passphrases are allowed; common and known breached passwords are rejected.</li>
           <li>After the update succeeds, sign in using your player name and new secret code.</li>
         </ol>
         <p>Delivery depends on the deployment’s email settings. If a link is invalid or expired, request a new one. Never share the recovery link or secret code with another user. A player-name sign-in configuration error requires the system maintainer to repair backend settings; changing your secret code does not repair that configuration.</p>

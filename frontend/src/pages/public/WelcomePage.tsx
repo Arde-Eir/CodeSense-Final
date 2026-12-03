@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
 import { MagneticButton } from '@/components/MagneticButton'
+import { STARTING_EXPERIENCES } from '@/components/onboardingExperience'
 
 export const WelcomePage: React.FC = () => {
   const navigate = useNavigate()
@@ -11,6 +12,7 @@ export const WelcomePage: React.FC = () => {
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const playerName = isGuest ? 'Explorer' : (user?.playerName ?? 'Explorer')
+  const experience = !isGuest && user?.userType ? STARTING_EXPERIENCES[user.userType] : null
 
   useEffect(() => {
     if (!isGuest && user && (user.totalXP ?? 0) > 0) {
@@ -28,7 +30,7 @@ export const WelcomePage: React.FC = () => {
 
   const handleStart = () => {
     setExiting(true)
-    navTimerRef.current = setTimeout(() => navigate('/home'), 500)
+    navTimerRef.current = setTimeout(() => navigate(experience?.primaryAction.path ?? '/home'), 500)
   }
 
   return (
@@ -111,7 +113,7 @@ export const WelcomePage: React.FC = () => {
         <p style={{ color: '#8b949e', fontSize: '15px', lineHeight: 1.6, margin: '0 0 36px' }}>
           {isGuest
             ? 'Exploring as a guest. Try the sandbox and see what CodeSense can do.'
-            : 'Your journey to master code safety continues. Ready to level up?'}
+            : experience?.introduction ?? 'Your journey to master code safety continues. Ready to level up?'}
         </p>
 
         <div style={{ width: '48px', height: '2px', background: 'rgba(76,175,80,0.4)', borderRadius: '2px', margin: '0 auto 32px' }} />
@@ -122,14 +124,17 @@ export const WelcomePage: React.FC = () => {
             background: 'linear-gradient(135deg, #4caf50, #2d7a2d)',
             border: 'none', borderRadius: '12px',
             color: 'white', fontSize: '15px', fontWeight: '700',
-            padding: '14px 48px', cursor: 'pointer',
+            padding: '14px 24px', cursor: 'pointer',
             boxShadow: '0 8px 24px rgba(76,175,80,0.35)',
             letterSpacing: '0.5px',
             width: '100%'
           }}
         >
-          Start →
+          {experience?.primaryAction.label ?? 'Start'} →
         </MagneticButton>
+        {experience && <p style={{ color: '#8b949e', fontSize: 12, lineHeight: 1.6, margin: '16px 0 0' }}>
+          Campaign and Sandbox are both available. <Link to="/home" data-testid="welcome-home" style={{ color: '#58a6ff' }}>Explore the dashboard</Link>
+        </p>}
 
         {isGuest && (
           <p style={{ color: '#484f58', fontSize: '12px', marginTop: '16px', marginBottom: 0 }}>

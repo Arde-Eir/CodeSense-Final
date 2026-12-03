@@ -64,9 +64,9 @@ function PageFixture() {
     React.createElement('button', { type: 'button', 'data-testid': 'tour-page-admin', onClick: () => navigate('/admin') }, 'Admin route'))
 }
 
-function TourFixture({ isGuest, isAdmin, initialPath }) {
+function TourFixture({ isGuest, isAdmin, initialPath, userType }) {
   const backgroundRef = useRef(null)
-  const auth = { user: isGuest ? null : { id: 'learner' }, isGuest, isAdmin, isAuthenticated: !isGuest }
+  const auth = { user: isGuest ? null : { id: 'learner', userType }, isGuest, isAdmin, isAuthenticated: !isGuest }
   const page = React.createElement(PageFixture)
   const protectedPage = React.createElement(ProtectedRoute, null, page)
   const accountPage = React.createElement(AccountRoute, null, page)
@@ -83,6 +83,26 @@ function TourFixture({ isGuest, isAdmin, initialPath }) {
           React.createElement(Route, { path: '/admin', element: React.createElement(AdminRoute, null, page) }),
           ...['/signup', '/login', '/leaderboard', '/tutorials', '/sandbox/preview'].map(path => React.createElement(Route, { key: path, path, element: page }))))))
 }
+
+test('the opening tour follows the saved profile preference without changing saved steps or either learning route', async () => {
+  const env = await createEnvironment([[ONBOARD_ACTIVE_KEY, 'true'], [ONBOARD_STEP_KEY, '0'], [ONBOARD_VIEW_KEY, 'guide']])
+  try {
+    for (const [userType, path] of [['student', '/campaign'], ['professional', '/sandbox']]) {
+      await act(async () => env.root.render(React.createElement(TourFixture, { isGuest: false, isAdmin: false, initialPath: '/home', userType })))
+      await env.click('welcome-tour-open-feature')
+      assert.equal(env.select('tour-page-path').textContent, path)
+      assert.equal(localStorage.getItem(ONBOARD_STEP_KEY), '0')
+      await env.click('welcome-tour-review')
+      for (const [step, destination] of [[2, '/sandbox'], [4, '/campaign']]) {
+        await env.chooseStep(step)
+        await env.click('welcome-tour-open-feature')
+        assert.equal(env.select('tour-page-path').textContent, destination)
+        await env.click('welcome-tour-review')
+      }
+      await env.chooseStep(0)
+    }
+  } finally { await env.destroy() }
+})
 
 test('a saved guest tour cannot redirect or cover the standalone Sandbox preview', async () => {
   const env = await createEnvironment([[ONBOARD_ACTIVE_KEY, 'true'], [ONBOARD_STEP_KEY, '0'], [ONBOARD_VIEW_KEY, 'guide']])

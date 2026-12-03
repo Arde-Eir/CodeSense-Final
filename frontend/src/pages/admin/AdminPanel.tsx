@@ -29,6 +29,7 @@ import { AdminLiveSupport } from './AdminLiveSupport'
 import { LevelXpSettings } from './LevelXpSettings'
 import { AdminNavigation } from './AdminNavigation'
 import { AnalyzerStudio } from './AnalyzerStudio'
+import { AdminAccessRequests } from './AdminAccessRequests'
 import './AdminPanel.css'
 
 import {
@@ -1118,6 +1119,7 @@ export const AdminPanel: React.FC = () => {
   const tabItems: { id: Tab; icon: string; label: string }[] = [
     { id: 'dashboard',     icon: 'ti ti-dashboard',      label: 'Dashboard'     },
     { id: 'users',         icon: 'ti ti-users',          label: 'Users'         },
+    { id: 'access-requests', icon: 'ti ti-user-check',   label: 'Admin requests' },
     { id: 'audit',         icon: 'ti ti-clipboard-list', label: 'Audit Logs'    },
     { id: 'maintenance',   icon: 'ti ti-settings',       label: 'Maintenance'   },
     { id: 'announcements', icon: 'ti ti-speakerphone',   label: 'Announcements' },
@@ -1194,6 +1196,7 @@ export const AdminPanel: React.FC = () => {
 
               {tab === 'dashboard' && <AdminDashboardTab stats={stats} auditLogs={auditLogs} auditLoading={auditLoading} auditError={auditError} />}
               {tab === 'analyzer' && user && <AnalyzerStudio key={user.id} userId={user.id} />}
+              {tab === 'access-requests' && <AdminAccessRequests onReviewed={() => { void fetchUsers(); void fetchUserStats() }} />}
 
               {tab === 'users' && (
                 <AdminUsersTab

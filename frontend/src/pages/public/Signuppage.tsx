@@ -2,7 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
 import { PasswordInput } from '@/components/PasswordInput';
+import { PasswordRequirements } from '@/components/PasswordRequirements';
+import { getPasswordPolicyError } from '@/services/passwordPolicy';
 import { executeSignupRecaptcha } from '@/services/recaptcha';
+import { STARTING_EXPERIENCES } from '@/components/onboardingExperience';
 
 
 const Field: React.FC<{ label: string; inputId?: string; error?: string; children: React.ReactNode }> = ({ label, inputId, error, children }) => (
@@ -91,6 +94,8 @@ const PrivacyConsentModal: React.FC<{ onAgree: () => void; onClose: () => void }
               ['Player username',          'Account identification',                     'Required'],
               ['Email address',            'Account recovery & notifications',           'Required'],
               ['Password (hashed)',         'Authentication — never stored in plaintext', 'Required'],
+              ['Student / Professional',   'Personalizes starting activities; does not grant management access', 'Required'],
+              ['Admin access requests',    'Request reason, decision note and review history, visible to the applicant and administrators', 'Only when requesting access'],
               ['XP & level progress',      'Gamified learning progression tracking',    'Required'],
               ['Submitted source code',    'C++ code safety analysis',           'Required'],
               ['Sandbox run count',        'Usage statistics for your dashboard',       'Required'],
@@ -121,6 +126,7 @@ const PrivacyConsentModal: React.FC<{ onAgree: () => void; onClose: () => void }
             {[
               ['Supabase (Database & Storage)',     'Stores your account data and avatar under strict data processing agreements.'],
               ['Google reCAPTCHA',                  'Processes browser and device signals to protect registration from automated abuse. Google’s Privacy Policy and Terms of Service apply.'],
+              ['Pwned Passwords',                    'Checks new passwords at signup, reset and password change using the first five characters of a SHA-1 hash. Your password and full hash are not sent to this service.'],
               ['CodeSense Analysis Service',              'Your submitted code is sent for analysis. No personally identifiable information accompanies the code payload.'],
               ['NPC & Competent Authorities',       'Disclosed only when required by Philippine law or lawful court order under Sec. 13 of RA 10173.'],
             ].map(([party, desc]) => (
@@ -339,8 +345,8 @@ export const SignupPage: React.FC = () => {
     else if (formData.username.trim().length > 50) errs.username = 'Name must be 50 characters or fewer';
     if (!formData.email.trim())                errs.email = 'Email address is required';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) errs.email = 'Please enter a valid email address';
-    if (!formData.password)                    errs.password = 'Secret code is required';
-    else if (formData.password.length < 8)     errs.password = 'Code must be at least 8 characters';
+    const passwordError = getPasswordPolicyError(formData.password);
+    if (passwordError !== null)               errs.password = passwordError;
     if (!formData.confirmPassword)             errs.confirmPassword = 'Please confirm your code';
     else if (formData.password !== formData.confirmPassword) errs.confirmPassword = 'Codes do not match';
     if (!agreedToPrivacy)                      errs.privacy = 'You must agree to the Data Privacy Policy';
@@ -466,13 +472,16 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
             <Field label="Secret Code (Password)" inputId="signup-password" error={errors.password}>
               <PasswordInput id="signup-password" visibilityLabel="secret code" name="password" value={formData.password} onChange={handleChange}
                 placeholder="At least 8 characters" autoComplete="new-password"
+                required aria-describedby="signup-password-requirements"
                 style={inputStyle('password', !!errors.password)} {...focusProps('password')} />
             </Field>
 
             <Field label="Confirm Code" inputId="signup-confirm-password" error={errors.confirmPassword}>
               <PasswordInput id="signup-confirm-password" visibilityLabel="confirmation code" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
                 placeholder="Repeat your code" autoComplete="new-password"
+                required aria-describedby="signup-password-requirements"
                 style={inputStyle('confirmPassword', !!errors.confirmPassword)} {...focusProps('confirmPassword')} />
+              <PasswordRequirements id="signup-password" password={formData.password} confirmation={formData.confirmPassword} />
             </Field>
 
             <div style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} aria-hidden="true">
@@ -483,7 +492,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
             </div>
 
             <Field label="I am a">
-              <div role="group" aria-label="User type" style={{ display: 'flex', gap: 8 }}>
+              <div role="group" aria-label="User type" aria-describedby="signup-type-description" style={{ display: 'flex', gap: 8 }}>
                 {(['student', 'professional'] as const).map(type => {
                   const active = formData.userType === type;
                   return (
@@ -505,6 +514,10 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
                   );
                 })}
               </div>
+              <p data-testid="signup-type-description" aria-live="polite" style={{ color: '#c9d1d9', fontSize: 12, lineHeight: 1.6, margin: '8px 0 4px' }}>
+                {STARTING_EXPERIENCES[formData.userType].signupDescription}
+              </p>
+              <p style={{ color: '#8b949e', fontSize: 12, lineHeight: 1.6, margin: 0 }}>We use your choice to suggest where to start. You can change it in Profile Settings.</p>
             </Field>
 
             <div style={{

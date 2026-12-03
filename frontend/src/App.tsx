@@ -25,6 +25,7 @@ const UserManualPage = lazy(() => import('@/pages/public/UserManualPage'));
 const TutorialsPage = lazy(() => import('@/pages/public/TutorialsPage'));
 const PatchNotesPage = lazy(() => import('@/pages/public/PatchNotesPage'));
 const ClassroomsPage = lazy(() => import('@/pages/app/ClassroomsPage'));
+const AdminAccessRequestPage = lazy(() => import('@/pages/app/AdminAccessRequestPage'));
 const ForgotPasswordPage = lazy(() => import('@/pages/public/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('@/pages/public/ResetPasswordPage'));
 
@@ -71,6 +72,7 @@ export const App: React.FC = () => {
               <Route path="/home" element={<ProtectedRoute><HomeDashboard /></ProtectedRoute>} />
               <Route path="/sandbox" element={<ProtectedRoute><ClassroomActivityGate><SandboxPage /></ClassroomActivityGate></ProtectedRoute>} />
               <Route path="/classrooms" element={<AccountRoute><ClassroomsPage /></AccountRoute>} />
+              <Route path="/admin-access-request" element={<AccountRoute><AdminAccessRequestPage /></AccountRoute>} />
 
               <Route path="/progress" element={<AccountRoute><ProgressPage /></AccountRoute>} />
               <Route path="/profile" element={<AccountRoute><ProfileSettings /></AccountRoute>} />

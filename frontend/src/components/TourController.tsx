@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FC, type RefObject } from 'react
 import { useAuth } from './AuthContext'
 import { useLocation } from 'react-router-dom'
 import { OnboardingWalkthrough, ONBOARD_ACTIVE_KEY, ONBOARD_KEY, ONBOARD_STEP_KEY, ONBOARD_VIEW_KEY } from './OnboardingWalkthrough'
+import { STARTING_EXPERIENCES } from './onboardingExperience'
 
 interface TourSession { key: number; visible: boolean; error: string | null }
 const startErrorMessage = (error: Error): string => `The welcome tour could not start: ${error.message}. Allow site storage, then restart the tour.`
@@ -72,6 +73,7 @@ export const TourController: FC<{ backgroundRef: RefObject<HTMLDivElement | null
 
   if (preview || !session.visible || (!userId && !isGuest)) return null
   return <OnboardingWalkthrough key={session.key} isAdmin={isAdmin} isGuest={isGuest}
+    experience={!isGuest && user?.userType ? STARTING_EXPERIENCES[user.userType] : null}
     backgroundRef={backgroundRef} startError={session.error}
     onFinish={() => setSession(previous => ({ ...previous, visible: false }))} />
 }

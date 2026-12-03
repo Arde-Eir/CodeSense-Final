@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 const schema = await readFile(new URL('../backend/database/classrooms.sql', import.meta.url), 'utf8');
 const sectionActions = await readFile(new URL('../backend/database/classroom_section_actions.sql', import.meta.url), 'utf8');
 const studentControls = await readFile(new URL('../backend/database/classroom_student_controls.sql', import.meta.url), 'utf8');
+const joinCodes = await readFile(new URL('../backend/database/classroom_join_codes.sql', import.meta.url), 'utf8');
 const admin = '10000000-0000-0000-0000-000000000001';
 const profA = '10000000-0000-0000-0000-000000000002';
 const profB = '10000000-0000-0000-0000-000000000003';
@@ -52,12 +53,24 @@ test('professor sections isolate progress, preserve archived standings and restr
     await assert.rejects(asUser(db, learner, 'select public.create_classroom_section($1,$2,$3)', ['Unauthorized','Term',sectionA]), /Professor access/);
     for (const name of ['Professor A', 'Professor B']) await asUser(db, admin, 'select public.grant_classroom_professor($1)', [name]);
     await asUser(db, profA, 'select public.create_classroom_section($1,$2,$3)', ['IT 1-A','Semester 1',sectionA]);
+    const legacyCode = (await asUser(db, profA, 'select public.classroom_workspace($1) as value', [sectionA])).rows[0].value.section.join_code;
+    await db.exec(joinCodes);
+    await db.exec(joinCodes);
     await asUser(db, profA, 'select public.create_classroom_section($1,$2,$3)', ['IT 1-A','Semester 1',sectionA]);
     await asUser(db, profB, 'select public.create_classroom_section($1,$2,$3)', ['IT 1-B','Semester 2',sectionB]);
     const workspace = (await asUser(db, profA, 'select public.classroom_workspace($1) as value', [sectionA])).rows[0].value;
     const codeA = workspace.section.join_code;
     const codeB = (await asUser(db, profB, 'select public.classroom_workspace($1) as value', [sectionB])).rows[0].value.section.join_code;
-    await asUser(db, learner, 'select public.join_classroom_section($1)', [codeA]);
+    assert.equal(codeA, legacyCode);
+    assert.match(codeA, /^[a-f0-9]{32}$/);
+    assert.match(codeB, /^[a-hj-np-z2-9]{6}$/);
+    await asUser(db, profB, 'select public.create_classroom_section($1,$2,$3)', ['IT 1-B','Semester 2',sectionB]);
+    assert.equal((await asUser(db, profB, 'select public.classroom_workspace($1) as value', [sectionB])).rows[0].value.section.join_code, codeB);
+    for (const invalidCode of [null, '', 'ABC12', 'ABC1234', 'AB!123']) {
+      await assert.rejects(asUser(db, learner, 'select public.join_classroom_section($1)', [invalidCode]), /complete section invitation code/);
+    }
+    await asUser(db, learner, 'select public.join_classroom_section($1)', [` ${codeA.toUpperCase()} `]);
+    await asUser(db, other, 'select public.join_classroom_section($1)', [` ${codeB.toUpperCase()} `]);
     await asUser(db, other, 'select public.join_classroom_section($1)', [codeB]);
     await assert.rejects(asUser(db, profB, 'select public.classroom_standings($1,0,$2)', [sectionA, '']), /cannot view/);
     await assert.rejects(asUser(db, other, 'select public.classroom_workspace($1)', [sectionA]), /do not have access/);

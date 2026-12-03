@@ -397,8 +397,17 @@ int main() {
         why: 'If you already saw the Welcome Tour modal on first login, this is the deeper, self-paced version you can replay any time.',
       },
       {
+        title: 'Choose your starting experience',
+        instruction: 'Student profiles are guided toward Campaign and tutorials. Professional profiles are guided toward Sandbox analysis. Both modes remain available. Change your choice in Profile Settings and save preferences to update the suggestions.',
+      },
+      {
+        title: 'Create and protect your account',
+        instruction: 'Register with an email address you can access and confirm it when prompted. Create and confirm a unique secret code with at least 8 characters. Spaces and passphrases are allowed; common and known breached passwords are rejected. Signup and recovery show live requirements and independent Show/Hide controls.',
+        hint: 'Breach verification runs when you submit and requires internet access. If verification fails, resolve the connection error and try again. Forgotten codes can be reset using the registered email address.',
+      },
+      {
         title: 'The Dashboard',
-        instruction: 'Head to /home. Five zones live there: global search, the 🔔 notification bell, two mode cards (Sandbox + Campaign), the Command Center, and a mini leaderboard.',
+        instruction: 'Head to /home. Your profile preference supplies recommended starting actions. The dashboard also provides global search, the notification bell, Sandbox and Campaign cards, the Command Center, and a mini leaderboard.',
         hint: 'The Command Center\'s Quick Start button reloads your most recent snippet into the Sandbox so you can pick up where you left off.',
       },
       {
@@ -410,6 +419,14 @@ int main() {
         title: 'The Campaign',
         instruction: 'Back on the dashboard, click "Campaign Mode". You\'ll see quests grouped by phase (Beginner → Intermediate → Advanced). Each quest has objectives and earns XP.',
         hint: 'Ranks unlock at 5,000 / 20,000 / 75,000 / 250,000 XP — Squire → Knight → Lord → Duke → King. Titles are intentionally hard to earn.',
+      },
+      {
+        title: 'Join a section',
+        instruction: 'When classrooms are enabled, open the account menu → Sections & records. New section invitations have six letters and numbers and accept either case. Existing 32-character invitations still work. Joining opens the section’s separate progress, XP and standings.',
+      },
+      {
+        title: 'Request administrator access',
+        instruction: 'Professional accounts can open the dashboard account menu → Request admin access, explain their intended responsibilities, and check the request status. An existing administrator must approve or reject the request. After approval, use the request page’s Open Admin Panel link to load the updated permissions.',
       },
       {
         title: 'The Leaderboard',
@@ -425,7 +442,7 @@ int main() {
       },
       {
         title: 'Tutorials & Manual',
-        instruction: 'You\'re here. The User Manual (📘 in the profile menu) is the complete reference — 19 sections, every rule, every shortcut. Tutorials (here) are step-by-step practice like this one.',
+        instruction: 'The User Manual in the account menu explains features, rules, shortcuts, account security and access requests. Tutorials provide step-by-step practice like this guide.',
         hint: 'Both pages persist your progress in localStorage — you can close the tab and resume.',
       },
       {
@@ -517,7 +534,7 @@ int main() {
     id: 'admin-basics',
     icon: '🛡',
     title: 'Admin Panel — Moderation Basics',
-    tagline: 'Ban, unban, toggle admin, and preview users safely.',
+    tagline: 'Review access requests, manage accounts, and inspect learner progress.',
     category: 'Admin',
     difficulty: 'Intermediate',
     estMinutes: 6,
@@ -525,7 +542,11 @@ int main() {
     steps: [
       {
         title: 'Open /admin',
-        instruction: 'Profile menu → 🛡 Admin Panel (admins only). The panel loads Tabler UI from CDN on mount. Five tabs: Dashboard, Users, Audit Logs, Maintenance, Announcements.',
+        instruction: 'Account menu → Admin Panel. Its navigation includes Dashboard, Users, Admin requests, Audit Logs, Maintenance, Announcements, Quest Builder and Analyzer Studio.',
+      },
+      {
+        title: 'Review administrator-access requests',
+        instruction: 'Open Admin requests and select Review request beside a pending Professional application. Read the reason, enter a decision note of 5–500 characters, and choose Approve and grant admin access or Reject request. The decision, reviewer and timestamp are stored. Requests cannot be self-approved.',
       },
       {
         title: 'Dashboard at a glance',
@@ -537,13 +558,13 @@ int main() {
         why: 'The frontend cannot trust .update() alone because Supabase returns no error when RLS filters to zero rows. The select() round-trip is how we verify.',
       },
       {
-        title: 'Preview (impersonation)',
-        instruction: 'Click Preview on any user — you\'re now viewing the app as them. A persistent orange banner at the top tells you so. Your admin powers are suspended (isAdmin evaluates to false while impersonating).',
-        hint: 'Click Exit Preview on the banner to restore your admin session.',
+        title: 'Review learner progress',
+        instruction: 'Choose View Progress on a user to inspect a read-only snapshot of their profile, learning progress and reports. Your signed-in identity stays the same.',
+        hint: 'Request Live Help is a separate action. The learner must approve sharing their actual CodeSense tab and can stop the session at any time.',
       },
       {
         title: 'Maintenance mode',
-        instruction: 'Maintenance tab → toggle + custom message. Backed by the system_settings table with onConflict: \'key\'. Banner appears across the app for everyone until you toggle off.',
+        instruction: 'Maintenance → set a message and save the maintenance setting. Non-admin use is blocked while maintenance is enabled; administrator sign-in remains available.',
       },
       {
         title: 'Announcements',

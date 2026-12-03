@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
 import { supabase } from '@/services/supabase'
+import { validateNewPassword } from '@/services/passwordPolicy'
+import { STARTING_EXPERIENCES } from '@/components/onboardingExperience'
 import { getProfileImageUrls } from '@/services/ProfileImages'
 import { getLevelProgress, getXPToNextLevel, getLevelName, XP_LEVELS, calculateLevel } from '@/types'
 
@@ -412,10 +414,10 @@ export const ProfileSettings: React.FC = () => {
   const handleChangePassword = async () => {
     setPwMsg(null)
     if (!pwCurrent) { setPwMsg({ text: 'Enter your current password', ok: false }); return }
-    if (!pwNew || pwNew.length < 8) { setPwMsg({ text: 'New password must be at least 8 characters', ok: false }); return }
     if (pwNew !== pwConfirm) { setPwMsg({ text: 'Passwords do not match', ok: false }); return }
     setSaving(true)
     try {
+      await validateNewPassword(pwNew)
       const { data: authData, error: authError } = await supabase.auth.getUser()
       if (authError || !authData.user?.email) {
         throw new Error(`Could not verify the account email: ${authError?.message ?? 'authenticated email is missing'}`)
@@ -876,6 +878,9 @@ export const ProfileSettings: React.FC = () => {
                         </button>
                       ))}
                     </div>
+                    <p data-testid="profile-type-description" aria-live="polite" style={{ color: '#8b949e', fontSize: 12, lineHeight: 1.6, margin: '0 0 14px' }}>
+                      {STARTING_EXPERIENCES[editUserType].signupDescription} Saving updates your welcome and dashboard suggestions. Both learning modes remain available.
+                    </p>
                     <button onClick={handleSaveSettings} disabled={saving} style={{ background: '#4caf50', border: 'none', color: 'white', padding: '9px 22px', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}>
                       {saving ? 'Saving…' : '✓ Save Preferences'}
                     </button>

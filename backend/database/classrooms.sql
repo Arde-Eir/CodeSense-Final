@@ -1,6 +1,7 @@
 -- Apply to the existing Supabase project before enabling VITE_CLASSROOMS_ENABLED.
 -- Section records are separate from personal practice. Archiving never deletes records.
 -- Apply classroom_section_actions.sql afterward to install permanent section deletion.
+-- Apply classroom_join_codes.sql afterward to generate six-character invitation codes.
 begin;
 
 create table public.classroom_professors (
