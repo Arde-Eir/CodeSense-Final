@@ -516,7 +516,7 @@ const SECTIONS: ManualSection[] = [
             [<b>📚 Learn</b>,       '5-step rank progression path + how-to-earn-XP cheat sheet.'],
           ]}
         />
-        <p>Student profiles are guided toward lessons and Campaign practice. Professional profiles are guided toward Sandbox analysis and independent practice. The welcome page, opening tour step and dashboard suggest a starting activity based on this preference. Change it under Settings and save your preferences; both learning modes remain available, and teaching permissions are managed separately.</p>
+        <p>Student profiles receive guidance about lessons and Campaign practice. Professional profiles receive guidance about Sandbox analysis and independent practice. The welcome page and opening tour step use this preference. Signup opens the Home Dashboard, where you choose a learning mode. Change your preference under Settings; both learning modes remain available, and teaching permissions are managed separately.</p>
         <p>Professional accounts can choose <b>Request admin access</b> from the dashboard account menu, submit a reason and check their request status. Existing administrators review requests under <b>Admin Panel → Admin Notifications</b> and record a decision note. Approval grants full administrator access; rejection keeps existing permissions. After approval, use the request page’s <b>Open Admin Panel</b> link to load the updated permissions. Only one request can be pending at a time.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Avatar & banner</h4>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
@@ -606,7 +606,6 @@ const SECTIONS: ManualSection[] = [
             ['🔍 Search bar',          'Unified search across actions, players, quests, and your own reports (300ms debounce, AbortController-guarded).'],
             ['🔔 Bell',                'Notification dropdown with unread badge (pulsing). See §🔔 Notifications.'],
             ['👤 Profile dropdown',    'Quick Start · Profile Image · Announcements · Progress · Tutorials · User Manual · Patch Notes · Welcome Tour · Sections & records when enabled · Switch to personal practice when a section is selected · Request admin access for Professionals without admin access · Admin Panel for admins · Log Out.'],
-            ['Recommended starting actions', 'Student profiles: Campaign and tutorials. Professional profiles: Sandbox and Campaign practice. Your saved preference updates these suggestions.'],
             ['Hero',                   'Personalised greeting with your current rank.'],
             ['Mode Cards',             'Sandbox · Campaign Mode (Campaign is locked for guests).'],
             ['🎯 Command Center',      'Quick Start (reloads last snippet) · Tutorials link · 3 stat chips · Recent Project History · User Manual / Progress shortcuts.'],

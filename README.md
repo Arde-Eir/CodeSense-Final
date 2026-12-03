@@ -10,7 +10,7 @@ Separate Word manuals are available in [Codebase User Manual](manuals/CodeSense_
 - A sandbox with Monaco code editing, token/AST/flow visualization, and XP rewards.
 - Campaign lessons, hints, quizzes, matching, ordering, code-fill, and balloon-pop games.
 - Player accounts, profiles, progress, leaderboards, and notifications.
-- Student and Professional starting recommendations across signup, the welcome page, dashboard and tour; both learning modes remain available and the preference can be changed in profile settings.
+- Student and Professional guidance in signup, the welcome page and tour. Signup opens the Home Dashboard; users choose Campaign or Sandbox from the existing mode cards. The profile preference can be changed in settings.
 - Shared signup, recovery and password-change requirements: at least eight characters, spaces/passphrases allowed, common-password rejection and free breached-password checks.
 - Administrator-assisted password recovery without SMTP, alongside administrator-access applications on a shared Admin Notifications board.
 - Optional professor-managed sections with independent student progress, XP, records, section leaderboards, enrollment codes, and read-only term archives. See the section setup and lifecycle instructions below.

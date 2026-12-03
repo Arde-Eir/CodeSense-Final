@@ -130,8 +130,8 @@ test('the selected public-page buttons retain account, sign-in, and welcome navi
   }
 })
 
-test('new student and professional accounts start in their recommended workspace and can choose the dashboard', async () => {
-  for (const [userType, destination] of [['student', '/campaign'], ['professional', '/sandbox']]) {
+test('the welcome action opens the dashboard for both student and professional accounts', async () => {
+  for (const userType of ['student', 'professional']) {
     const env = await createEnvironment()
     const auth = { isAuthenticated: true, isGuest: false, user: { id: 'new-player', playerName: 'New Player', userType, totalXP: 0 } }
     const render = async key => {
@@ -145,10 +145,9 @@ test('new student and professional accounts start in their recommended workspace
       await render('start')
       await env.click('welcome-start')
       await act(async () => new Promise(resolve => setTimeout(resolve, 550)))
-      assert.ok(env.select(`destination-${destination.slice(1)}`))
-      await render('dashboard')
-      await env.click('welcome-home')
       assert.ok(env.select('destination-home'))
+      assert.equal(env.select('destination-campaign'), null)
+      assert.equal(env.select('destination-sandbox'), null)
     } finally { await env.destroy() }
   }
 })

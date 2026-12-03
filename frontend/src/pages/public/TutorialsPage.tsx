@@ -407,7 +407,7 @@ int main() {
       },
       {
         title: 'The Dashboard',
-        instruction: 'Head to /home. Your profile preference supplies recommended starting actions. The dashboard also provides global search, the notification bell, Sandbox and Campaign cards, the Command Center, and a mini leaderboard.',
+        instruction: 'Signup opens /home. Choose either the Sandbox or Campaign card when you are ready. The dashboard also provides global search, the notification bell, the Command Center, and a mini leaderboard.',
         hint: 'The Command Center\'s Quick Start button reloads your most recent snippet into the Sandbox so you can pick up where you left off.',
       },
       {

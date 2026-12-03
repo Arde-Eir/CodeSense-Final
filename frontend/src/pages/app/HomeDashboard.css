@@ -1,15 +1,5 @@
 * { box-sizing: border-box; }
 
-.cs-starting-actions { width: 95%; max-width: 1280px; margin: 0 auto 24px; padding: 20px 24px; border: 1px solid #30363d; border-radius: 16px; background: #161b22; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.cs-starting-actions h2 { margin: 0 0 6px; color: #e6edf3; font-size: 17px; }
-.cs-starting-actions p { max-width: 620px; margin: 0 0 8px; color: #b1bac4; font-size: 13px; line-height: 1.6; }
-.cs-starting-actions a { color: #9ed0ff; font-size: 12px; }
-.cs-starting-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.cs-starting-links a { padding: 10px 14px; border: 1px solid #485463; border-radius: 8px; text-decoration: none; }
-.cs-starting-links .cs-starting-primary { background: #238636; border-color: #3fb950; color: #fff; font-weight: 700; }
-.cs-starting-actions a:focus-visible { outline: 2px solid #9ed0ff; outline-offset: 4px; }
-@media (max-width: 700px) { .cs-starting-actions { align-items: stretch; flex-direction: column; padding: 18px; } }
-
 @keyframes fadeSlideDown {
   from { opacity: 0; transform: translateY(-8px) scale(0.97); }
   to   { opacity: 1; transform: translateY(0)   scale(1);    }

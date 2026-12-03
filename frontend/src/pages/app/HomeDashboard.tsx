@@ -2,10 +2,9 @@ import { CLASSROOMS_ENABLED, readSectionStandings } from '@/services/classrooms'
 import { learningProgressQuery, learningReportsQuery, learningProfileQuery } from '@/services/classrooms';
 import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
 import { MagneticButton } from '@/components/MagneticButton';
-import { STARTING_EXPERIENCES } from '@/components/onboardingExperience';
 import { supabase } from '@/services/supabase';
 import { getProfileImageUrlMap, getProfileImageUrls } from '@/services/ProfileImages';
 import { getLevelProgress, getXPToNextLevel, getRank } from '@/types'
@@ -361,7 +360,6 @@ export const HomeDashboard: React.FC = () => {
   const user = useLearningProfile(accountUser);
   const { section, selectSection } = useClassroom();
   const sectionId = section?.id ?? null;
-  const experience = !isGuest && accountUser?.userType ? STARTING_EXPERIENCES[accountUser.userType] : null;
 
   const [stats, setStats] = useState<DashboardStats>({ sandboxRuns: 0, questsCompleted: 0, xpToNextLevel: null, levelProgress: 0 })
   const [statsLoading, setStatsLoading] = useState(true)
@@ -819,17 +817,6 @@ export const HomeDashboard: React.FC = () => {
           />
         </div>
       )}
-
-      {experience && <section className="cs-starting-actions" data-testid="home-starting-experience" aria-labelledby="home-starting-title">
-        <div><h2 id="home-starting-title">Recommended for your {experience.label.toLowerCase()} profile</h2><p>{experience.introduction}</p>
-          <Link to="/profile" data-testid="home-starting-profile">Change your preference in Profile Settings</Link>
-        </div>
-        <div className="cs-starting-links">
-          <Link to={experience.primaryAction.path} className="cs-starting-primary" data-testid="home-recommended-start">{experience.primaryAction.label} →</Link>
-          <Link to={experience.secondaryAction.path} data-testid="home-recommended-secondary">{experience.secondaryAction.label}</Link>
-          {accountUser?.userType === 'student' && CLASSROOMS_ENABLED && section === null && <Link to="/classrooms" data-testid="home-join-section">Join a class</Link>}
-        </div>
-      </section>}
 
       <div className="cs-home-grid" style={{ width: '95%', maxWidth: '1280px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', margin: '0 auto', boxSizing: 'border-box', alignItems: 'stretch' }}>
 

@@ -879,7 +879,7 @@ export const ProfileSettings: React.FC = () => {
                       ))}
                     </div>
                     <p data-testid="profile-type-description" aria-live="polite" style={{ color: '#8b949e', fontSize: 12, lineHeight: 1.6, margin: '0 0 14px' }}>
-                      {STARTING_EXPERIENCES[editUserType].signupDescription} Saving updates your welcome and dashboard suggestions. Both learning modes remain available.
+                      {STARTING_EXPERIENCES[editUserType].signupDescription} Saving updates your welcome and tour guidance. Both learning modes remain available.
                     </p>
                     <button onClick={handleSaveSettings} disabled={saving} style={{ background: '#4caf50', border: 'none', color: 'white', padding: '9px 22px', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}>
                       {saving ? 'Saving…' : '✓ Save Preferences'}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
 import { MagneticButton } from '@/components/MagneticButton'
 import { STARTING_EXPERIENCES } from '@/components/onboardingExperience'
@@ -30,7 +30,7 @@ export const WelcomePage: React.FC = () => {
 
   const handleStart = () => {
     setExiting(true)
-    navTimerRef.current = setTimeout(() => navigate(experience?.primaryAction.path ?? '/home'), 500)
+    navTimerRef.current = setTimeout(() => navigate('/home'), 500)
   }
 
   return (
@@ -130,11 +130,8 @@ export const WelcomePage: React.FC = () => {
             width: '100%'
           }}
         >
-          {experience?.primaryAction.label ?? 'Start'} →
+          Open dashboard →
         </MagneticButton>
-        {experience && <p style={{ color: '#8b949e', fontSize: 12, lineHeight: 1.6, margin: '16px 0 0' }}>
-          Campaign and Sandbox are both available. <Link to="/home" data-testid="welcome-home" style={{ color: '#58a6ff' }}>Explore the dashboard</Link>
-        </p>}
 
         {isGuest && (
           <p style={{ color: '#484f58', fontSize: '12px', marginTop: '16px', marginBottom: 0 }}>

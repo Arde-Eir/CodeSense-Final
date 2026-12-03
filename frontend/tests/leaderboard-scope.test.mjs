@@ -27,8 +27,8 @@ const section = {
 }
 const unexpectedAction = async () => { throw new Error('Rendering leaderboard scope must not change the selected environment.') }
 
-test('dashboard starting links follow the profile category while both learning modes remain available', () => {
-  for (const [userType, primary, secondary] of [['student', '/campaign', '/tutorials'], ['professional', '/sandbox', '/campaign']]) {
+test('both profile categories can choose either learning mode from the dashboard', () => {
+  for (const userType of ['student', 'professional']) {
     const markup = renderToString(React.createElement(MemoryRouter, null,
       React.createElement(AuthContext.Provider, { value: { user: { ...user, userType }, isGuest: false, isAdmin: false } },
         React.createElement(ClassroomContext.Provider, { value: {
@@ -37,9 +37,6 @@ test('dashboard starting links follow the profile category while both learning m
         } }, React.createElement(HomeDashboard)))))
     const dom = new JSDOM(markup)
     try {
-      assert.equal(dom.window.document.querySelector('[data-testid="home-recommended-start"]').getAttribute('href'), primary)
-      assert.equal(dom.window.document.querySelector('[data-testid="home-recommended-secondary"]').getAttribute('href'), secondary)
-      assert.equal(dom.window.document.querySelector('[data-testid="home-starting-profile"]').getAttribute('href'), '/profile')
       assert.equal(dom.window.document.querySelector('[data-testid="home-explore-sandbox"]').disabled, false)
       assert.equal(dom.window.document.querySelector('[data-testid="home-learn-campaign"]').disabled, false)
     } finally { dom.window.close() }

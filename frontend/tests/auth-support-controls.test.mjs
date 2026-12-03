@@ -10,6 +10,7 @@ const globals = {
   Node: dom.window.Node, HTMLElement: dom.window.HTMLElement,
   HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
   HTMLSelectElement: dom.window.HTMLSelectElement, HTMLLabelElement: dom.window.HTMLLabelElement,
+  localStorage: dom.window.localStorage,
   IS_REACT_ACT_ENVIRONMENT: true,
 }
 const previous = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
@@ -17,7 +18,8 @@ for (const [key, value] of Object.entries(globals)) Object.defineProperty(global
 const React = await import('react')
 const { act } = React
 const { createRoot } = await import('react-dom/client')
-const { MemoryRouter } = await import('react-router-dom')
+const { MemoryRouter, Route, Routes } = await import('react-router-dom')
+process.env.VITE_RECAPTCHA_SITE_KEY = 'signup-routing-test-site-key'
 const server = await createServer({
   root: fileURLToPath(new URL('../', import.meta.url)),
   server: { middlewareMode: true, hmr: false, ws: false },
@@ -28,6 +30,8 @@ const { SignupPage } = await server.ssrLoadModule('/src/pages/public/Signuppage.
 const { AuthContext } = await server.ssrLoadModule('/src/components/AuthContext.ts')
 const { LearnerSupportChat } = await server.ssrLoadModule('/src/components/SupportChat.tsx')
 const { applySupportControl } = await server.ssrLoadModule('/src/services/supportControl.ts')
+const { TourController } = await server.ssrLoadModule('/src/components/TourController.tsx')
+const { ProtectedRoute } = await server.ssrLoadModule('/src/routes/guards.tsx')
 
 after(async () => {
   await server.close()
@@ -144,4 +148,55 @@ test('learner chat keeps its draft and new messages while hidden and can send af
     assert.deepEqual(sent, ['I have opened the Sandbox.'])
     assert.equal(input.value, '')
   } finally { await act(async () => root.unmount()); container.remove() }
+})
+
+test('successful signup opens Home and stays there when the first-use tour starts until the player chooses a mode', async () => {
+  const container = dom.window.document.createElement('div')
+  dom.window.document.body.append(container)
+  const root = createRoot(container)
+  const registrations = []
+  const previousCaptcha = dom.window.grecaptcha
+  dom.window.localStorage.clear()
+  // Google and Auth are isolated boundaries; the form, route guards and tour execute unchanged.
+  dom.window.grecaptcha = { ready: callback => callback(), execute: async () => 'signup-routing-test-token' }
+  function SignupFlow() {
+    const [user, setUser] = React.useState(null)
+    const backgroundRef = React.useRef(null)
+    return React.createElement(MemoryRouter, { initialEntries: ['/signup'] },
+      React.createElement(AuthContext.Provider, { value: {
+        ...account, user, isAuthenticated: user !== null, isGuest: false, isAdmin: false,
+        async signup(...values) {
+          registrations.push(values)
+          setUser({ id: 'new-player', playerName: values[0], userType: values[3], totalXP: 0 })
+        },
+      } }, React.createElement(TourController, { backgroundRef }),
+      React.createElement('div', { ref: backgroundRef }, React.createElement(Routes, null,
+        React.createElement(Route, { path: '/signup', element: React.createElement(SignupPage) }),
+        React.createElement(Route, { path: '/home', element: React.createElement(ProtectedRoute, null, React.createElement('main', { 'data-testid': 'signup-home' })) }),
+        ...['welcome', 'campaign', 'sandbox', 'login'].map(path => React.createElement(Route, { key: path, path: `/${path}`, element: React.createElement('main', { 'data-testid': `signup-${path}` }) }))))))
+  }
+  try {
+    await act(async () => root.render(React.createElement(SignupFlow)))
+    await fill(dom.window.document.getElementById('signup-username'), 'NewPlayer')
+    await fill(dom.window.document.getElementById('signup-email'), 'new@example.invalid')
+    await fill(dom.window.document.getElementById('signup-password'), 'a unique routing test passphrase')
+    await fill(dom.window.document.getElementById('signup-confirm-password'), 'a unique routing test passphrase')
+    await act(async () => dom.window.document.getElementById('signup-privacy-consent').click())
+    await act(async () => new Promise(resolve => setTimeout(resolve, 4100)))
+    await act(async () => dom.window.document.getElementById('signup-submit').click())
+    assert.equal(registrations.length, 1)
+    assert.ok(dom.window.document.querySelector('[data-testid="signup-home"]'))
+    assert.equal(dom.window.document.querySelector('[data-testid="signup-welcome"]'), null)
+    await act(async () => new Promise(resolve => setTimeout(resolve, 950)))
+    assert.ok(dom.window.document.querySelector('[data-testid="welcome-tour-dialog"]'))
+    assert.ok(dom.window.document.querySelector('[data-testid="signup-home"]'))
+    assert.equal(dom.window.document.querySelector('[data-testid="signup-campaign"]'), null)
+    assert.equal(dom.window.document.querySelector('[data-testid="signup-sandbox"]'), null)
+    await act(async () => dom.window.document.querySelector('[data-testid="welcome-tour-open-feature"]').click())
+    assert.ok(dom.window.document.querySelector('[data-testid="signup-campaign"]'))
+  } finally {
+    await act(async () => root.unmount()); container.remove()
+    dom.window.grecaptcha = previousCaptcha
+    dom.window.localStorage.clear()
+  }
 })

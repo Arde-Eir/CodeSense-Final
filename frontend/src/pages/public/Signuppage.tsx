@@ -372,7 +372,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
       recaptchaToken
     );
     
-    navigate('/welcome');
+    navigate('/home', { replace: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if      (msg === 'USERNAME_TAKEN')          setErrors({ username: 'This player name is already taken.' });
