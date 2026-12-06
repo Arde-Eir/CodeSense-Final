@@ -1,0 +1,2 @@
+.cs-code-editor .monaco-scrollable-element > .scrollbar { background-color: var(--scrollbar-track); }
+.cs-code-editor .monaco-scrollable-element > .scrollbar > .slider { border-radius: 8px; }

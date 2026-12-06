@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FC } from 'react';
 import { Link } from 'react-router-dom';
+import { BackIcon } from '@/components/NavigationIcons';
 import type { Phase, Quest } from '@/types/campaign';
 import './LessonNavigation.css';
 
@@ -38,9 +39,9 @@ export const LessonNavigation: FC<{
         }
       }}>
       <button ref={buttonRef} type="button" data-testid="campaign-navigation-toggle"
-        className="la-navigation-toggle" title="Campaign navigation" aria-label="Campaign navigation"
+        className="la-navigation-toggle cs-nav-button" title="Campaign navigation" aria-label="Campaign navigation"
         aria-expanded={isOpen} aria-controls={menuId} disabled={savingProgress}
-        onClick={() => setOpen(previous => !previous)}><span aria-hidden="true">←</span><span className="la-navigation-label">Navigate</span></button>
+        onClick={() => setOpen(previous => !previous)}><BackIcon /><span className="la-navigation-label">Navigate</span></button>
       {isOpen && (
         <nav id={menuId} className="la-navigation-panel" aria-label="Campaign destinations" data-testid="campaign-navigation-panel">
           <div className="la-navigation-heading">Go to</div>

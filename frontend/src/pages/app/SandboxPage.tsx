@@ -10,6 +10,7 @@ import { TokenDrawer } from '@/components/Visualizer/TokenDrawer';
 import { TokenChart } from '@/components/Visualizer/TokenChart';
 import { useAuth } from '@/components/AuthContext';
 import { MagneticButton } from '@/components/MagneticButton';
+import { ExitIcon } from '@/components/NavigationIcons';
 import { DataIsolationService } from '@/services/DataIsolationService';
 import { DatabaseService } from '@/services/DatabaseService';
 import { getLevelProgress, getXPToNextLevel, getRank } from '@/types';
@@ -733,7 +734,7 @@ int main() {
           {!isPreview && <div className="sandbox-hud-wrap">
             <PlayerHUD user={user} isGuest={isGuest} liveStats={liveStats} runFlash={runFlash} />
           </div>}
-          <button className="exit-btn" data-testid="sandbox-exit" aria-label={isPreview ? 'Exit preview to homepage' : 'Exit to dashboard'} onClick={() => navigate(exitPath)}>EXIT ⎋</button>
+          <button type="button" className="exit-btn cs-nav-button cs-nav-button--exit" data-testid="sandbox-exit" aria-label={isPreview ? 'Exit preview to homepage' : 'Exit to dashboard'} onClick={() => navigate(exitPath)}><span>Exit</span><ExitIcon /></button>
         </div>
       </header>
 

@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
 import { MagneticButton } from '@/components/MagneticButton';
+import { BackIcon } from '@/components/NavigationIcons';
 import { supabase } from '@/services/supabase';
 import type {
   Phase, Quest, MissionProgress, QuestRow,
@@ -466,10 +467,10 @@ export const CampaignInside: React.FC = () => {
               <span style={{ fontSize: 11 }}>⚡</span>
               <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: '#e3b341', fontWeight: 700 }}>{userXP.toLocaleString()} XP</span>
             </div>
-            <Link className="ci-header-link" to="/campaign" data-testid="level-back-to-campaign"
+            <Link className="cs-nav-button" to="/campaign" data-testid="level-back-to-campaign"
               aria-label="Back to all campaign levels"
             >
-              ← Back
+              <BackIcon /> Back
             </Link>
             <Link className="ci-header-link" to="/home" data-testid="level-exit-home">⌂ Home</Link>
           </div>
@@ -596,10 +597,6 @@ const STYLE_CSS = `
   .ci-two-col { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 1fr); gap: clamp(18px, 2vw, 32px); align-items: start; }
   .ci-two-col > div, .ci-hero-content > div { min-width: 0; }
   .ci-root button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 3px; }
-  ::-webkit-scrollbar { width: 5px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #21262d; border-radius: 3px; }
-
   @media (max-width: 56rem) {
     .ci-two-col, .ci-hero-content { grid-template-columns: minmax(0, 1fr); }
     .ci-hero-actions { align-items: flex-start; }

@@ -1,6 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
-import type { OnMount } from '@monaco-editor/react';
+import type { BeforeMount, OnMount } from '@monaco-editor/react';
+import './CodeEditor.css';
+
+const configureEditorScrollbars: BeforeMount = (monaco) => {
+  const styles = window.getComputedStyle(document.documentElement);
+  const colors: Record<string, string> = {
+    'scrollbarSlider.background': styles.getPropertyValue('--scrollbar-thumb').trim(),
+    'scrollbarSlider.hoverBackground': styles.getPropertyValue('--scrollbar-thumb-hover').trim(),
+    'scrollbarSlider.activeBackground': styles.getPropertyValue('--scrollbar-thumb-active').trim(),
+    'editorOverviewRuler.background': styles.getPropertyValue('--scrollbar-track').trim(),
+    'scrollbar.shadow': '#00000000',
+  };
+  if (Object.values(colors).some(color => color.length === 0)) {
+    throw new Error('The editor scrollbar colors could not load. Reload the page after the CodeSense stylesheet has loaded.');
+  }
+  for (const [name, base] of [['codesense-dark', 'vs-dark'], ['codesense-light', 'vs']] as const) {
+    monaco.editor.defineTheme(name, { base, inherit: true, rules: [], colors });
+  }
+};
 
 interface CodeEditorProps {
   code: string;
@@ -37,7 +55,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ code, onChange, onEditor
   };
 
   return (
-    <div ref={containerRef} data-testid="source-code-editor" style={{ height: '100%', width: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div ref={containerRef} className="cs-code-editor" data-testid="source-code-editor" style={{ height: '100%', width: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ 
         padding: '5px 10px', 
         background: theme === 'vs-dark' ? '#1e1e1e' : '#f3f3f3',
@@ -65,15 +83,17 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ code, onChange, onEditor
       <Editor
         height="100%"
         defaultLanguage="cpp"
-        theme={theme}
+        theme={theme === 'vs-dark' ? 'codesense-dark' : 'codesense-light'}
         value={code}
         onChange={handleEditorChange}
+        beforeMount={configureEditorScrollbars}
         onMount={handleOnMount}
         options={{
           fontSize: 14,
           minimap: { enabled: false },
           automaticLayout: true,
           scrollBeyondLastLine: false,
+          scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
           lineNumbers: 'on',
           padding: { top: 10 }
         }}

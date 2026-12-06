@@ -45,26 +45,6 @@
   flex-shrink: 0;
 }
 
-.exit-btn {
-  background: transparent;
-  border: 1px solid var(--border-strong);
-  color: var(--text-secondary);
-  padding: 7px 14px;
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  transition: all 0.15s;
-  font-family: 'IBM Plex Mono', monospace;
-}
-
-.exit-btn:hover {
-  border-color: var(--red);
-  color: var(--red);
-  background: rgba(248, 81, 73, 0.08);
-}
-
 .main-layout {
   flex: 1;
   display: grid;
@@ -538,14 +518,6 @@
   background: rgba(88,166,255,0.06);
 }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
-
 .monaco-editor .selected-text {
   background-color: rgba(88, 166, 255, 0.3) !important;
 }
@@ -685,12 +657,6 @@
 
   .action-bar {
     padding: 12px !important;
-  }
-
-  .exit-btn {
-    min-height: 40px !important;
-    padding: 9px 16px !important;
-    font-size: 12px !important;
   }
 
   .sandbox-free-badge { display: none !important; }

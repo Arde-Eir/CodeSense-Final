@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
+import { ExitIcon } from '@/components/NavigationIcons';
 
 export const CampaignHeader: FC<{ userXP: number }> = ({ userXP }) => (
   <header className="campaign-header">
@@ -14,7 +15,7 @@ export const CampaignHeader: FC<{ userXP: number }> = ({ userXP }) => (
         <span style={{ fontSize: 12 }} aria-hidden="true">⚡</span>
         <span>{userXP.toLocaleString()} XP</span>
       </div>
-      <Link className="campaign-exit-link" to="/home" data-testid="campaign-exit-home">← Exit to Home</Link>
+      <Link className="campaign-exit-link cs-nav-button cs-nav-button--exit" to="/home" data-testid="campaign-exit-home"><span>Exit to Home</span><ExitIcon /></Link>
     </div>
   </header>
 );

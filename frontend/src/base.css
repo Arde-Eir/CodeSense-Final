@@ -29,9 +29,22 @@
 
   --header-h: 58px;
   --panel-gap: 14px;
+  --scrollbar-track: #0d1117;
+  --scrollbar-thumb: #5b6675;
+  --scrollbar-thumb-hover: #7d8a9b;
+  --scrollbar-thumb-active: #8b98a9;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Theme the viewport and nested panes without replacing native scrollbar controls. */
+* { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border: 2px solid var(--scrollbar-track); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+::-webkit-scrollbar-thumb:active { background: var(--scrollbar-thumb-active); }
+@media (forced-colors: active) { * { scrollbar-color: auto; scrollbar-width: auto; } }
 
 /* Keep mobile text sizing consistent with the layout. */
 html { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }

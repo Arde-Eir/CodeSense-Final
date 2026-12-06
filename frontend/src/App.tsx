@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from '@/components/AuthScreen';
 import { LearnerLiveSupport } from '@/components/LearnerLiveSupport';
 import { TourController } from '@/components/TourController';
+import { SystemScroll } from '@/components/SystemScroll';
 import { AccountRoute, AdminRoute, ProtectedRoute } from '@/routes/guards';
 import { ClassroomActivityGate, ClassroomBoundary } from '@/components/ClassroomContext';
 import '@/components/Classrooms.css';
@@ -50,6 +51,7 @@ export const App: React.FC = () => {
   const backgroundRef = useRef<HTMLDivElement>(null);
   return (
     <BrowserRouter>
+      <SystemScroll />
       <AuthProvider>
         <ClassroomBoundary>
         <TourController backgroundRef={backgroundRef} />

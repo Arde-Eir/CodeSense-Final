@@ -1043,20 +1043,12 @@ const FullPageMessage: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
 const ANIM_CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap');
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #21262d; border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: #30363d; }
-
   .la-mobile-hint-btn { display: none !important; }
   .la-root { min-height: 100dvh; height: 100dvh; }
   .la-header { position: relative; z-index: 100; }
   .la-tab-bar { overflow-x: auto; }
   .la-tab-bar > button { flex-shrink: 0; }
-  .la-side-scroll { overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #6e7681 #161b22; }
-  .la-side-scroll::-webkit-scrollbar { width: 8px; }
-  .la-side-scroll::-webkit-scrollbar-track { background: #161b22; }
-  .la-side-scroll::-webkit-scrollbar-thumb { background: #6e7681; border-radius: 4px; }
+  .la-side-scroll { overscroll-behavior: contain; scrollbar-gutter: stable; }
   .la-side-scroll:focus-visible { outline: 2px solid #58a6ff; outline-offset: -2px; }
 
   @media (max-width: 1024px) {

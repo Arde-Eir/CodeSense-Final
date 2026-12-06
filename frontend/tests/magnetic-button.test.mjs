@@ -8,7 +8,51 @@ import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
 
 const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom' })
-after(() => server.close())
+const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true })
+// JSDOM supplies the DOM; only native media-query and scrolling APIs need a browser boundary here.
+const queries = new Map()
+dom.window.matchMedia = query => {
+  if (!queries.has(query)) {
+    const target = new dom.window.EventTarget()
+    queries.set(query, {
+      media: query, matches: query === '(prefers-reduced-motion: reduce)', onchange: null,
+      addListener: listener => target.addEventListener('change', listener),
+      removeListener: listener => target.removeEventListener('change', listener),
+      addEventListener: target.addEventListener.bind(target), removeEventListener: target.removeEventListener.bind(target),
+      dispatchEvent: target.dispatchEvent.bind(target),
+    })
+  }
+  return queries.get(query)
+}
+dom.window.scrollTo = (x, y) => {
+  dom.window.scrollX = x
+  dom.window.scrollY = y
+  dom.window.dispatchEvent(new dom.window.Event('scroll'))
+}
+const globals = {
+  window: dom.window, document: dom.window.document, navigator: dom.window.navigator, Node: dom.window.Node, Element: dom.window.Element,
+  requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+  setInterval: dom.window.setInterval.bind(dom.window), clearInterval: dom.window.clearInterval.bind(dom.window),
+  getComputedStyle: dom.window.getComputedStyle.bind(dom.window), IS_REACT_ACT_ENVIRONMENT: true,
+}
+const previousGlobals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
+for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+const { gsap } = await import('gsap')
+const { ScrollTrigger } = await import('gsap/ScrollTrigger')
+const { ScrollSmoother } = await import('gsap/ScrollSmoother')
+after(async () => {
+  try {
+    ScrollTrigger.killAll()
+    gsap.ticker.sleep()
+  } finally {
+    dom.window.close()
+    await server.close()
+    for (const [key, descriptor] of previousGlobals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete globalThis[key]
+    }
+  }
+})
 const { MagneticButton } = await server.ssrLoadModule('/src/components/MagneticButton.tsx')
 const { LandingPage } = await server.ssrLoadModule('/src/pages/public/Landingpage.tsx')
 const { WelcomePage } = await server.ssrLoadModule('/src/pages/public/WelcomePage.tsx')
@@ -16,16 +60,12 @@ const { AuthContext } = await server.ssrLoadModule('/src/components/AuthContext.
 const magneticCss = await readFile(new URL('../src/components/MagneticButton.css', import.meta.url), 'utf8')
 
 async function createEnvironment() {
-  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' })
+  dom.window.document.body.innerHTML = '<div id="root"></div>'
+  dom.window.localStorage.clear()
+  dom.window.history.replaceState(null, '', '/')
   const style = dom.window.document.createElement('style')
   style.textContent = magneticCss
   dom.window.document.head.append(style)
-  const globals = {
-    window: dom.window, document: dom.window.document, navigator: dom.window.navigator, Node: dom.window.Node,
-    getComputedStyle: dom.window.getComputedStyle.bind(dom.window), IS_REACT_ACT_ENVIRONMENT: true,
-  }
-  const previousGlobals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
-  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
   const { createRoot } = await import('react-dom/client')
   const root = createRoot(document.getElementById('root'))
   const select = id => document.querySelector(`[data-testid="${id}"]`)
@@ -36,11 +76,7 @@ async function createEnvironment() {
   }
   const destroy = async () => {
     await act(async () => root.unmount())
-    dom.window.close()
-    for (const [key, descriptor] of previousGlobals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
-      else delete globalThis[key]
-    }
+    style.remove()
   }
   return { dom, root, select, click, destroy }
 }
@@ -181,5 +217,98 @@ test('landing example controls and guest Sandbox entry work together', async () 
     assert.equal(guestEntries, 1)
     assert.ok(env.select('sandbox-destination'))
     assert.equal(env.select('login-destination'), null)
+  } finally { await env.destroy() }
+})
+
+test('landing style choices persist across visits and Classic retains account navigation', async () => {
+  const env = await createEnvironment()
+  const auth = { isAuthenticated: false, isGuest: false, user: null }
+  const renderLanding = async key => {
+    await act(async () => env.root.render(React.createElement(MemoryRouter, { key },
+      React.createElement(AuthContext.Provider, { value: auth }, React.createElement(Routes, null,
+        React.createElement(Route, { path: '/', element: React.createElement(LandingPage) }),
+        ...['signup', 'login'].map(path => React.createElement(Route, { key: path, path: `/${path}`,
+          element: React.createElement('main', { 'data-testid': `style-destination-${path}` }) })))))))
+  }
+  try {
+    await renderLanding('first-visit')
+    assert.equal(env.select('landing-style-current').getAttribute('aria-pressed'), 'true')
+    assert.ok(env.select('landing-demo'))
+    await env.click('landing-style-classic')
+    assert.equal(env.select('landing-style-classic').getAttribute('aria-pressed'), 'true')
+    assert.ok(env.select('landing-classic'))
+    assert.equal(env.select('landing-demo'), null)
+    await env.click('landing-create-account')
+    assert.ok(env.select('style-destination-signup'))
+    await renderLanding('return-to-classic')
+    assert.ok(env.select('landing-classic'))
+    await env.click('landing-sign-in')
+    assert.ok(env.select('style-destination-login'))
+    await renderLanding('switch-back')
+    await env.click('landing-style-current')
+    assert.equal(env.select('landing-classic'), null)
+    await renderLanding('return-to-current')
+    assert.ok(env.select('landing-demo'))
+    assert.equal(env.select('landing-style-current').getAttribute('aria-pressed'), 'true')
+  } finally { await env.destroy() }
+})
+
+test('portfolio motion cleans up through Strict Mode, reduced motion, style changes and route navigation', async () => {
+  const env = await createEnvironment()
+  const desktopQuery = '(min-width: 851px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
+  const desktop = dom.window.matchMedia(desktopQuery)
+  const motion = dom.window.matchMedia('(prefers-reduced-motion: no-preference)')
+  const reduced = dom.window.matchMedia('(prefers-reduced-motion: reduce)')
+  desktop.matches = true
+  motion.matches = true
+  reduced.matches = false
+  const rootElement = dom.window.document.getElementById('root')
+  rootElement.style.height = '100%'
+  try {
+    await act(async () => env.root.render(React.createElement(React.StrictMode, null,
+      React.createElement(MemoryRouter, null, React.createElement(AuthContext.Provider, {
+        value: { isAuthenticated: false, isGuest: false, user: null },
+      }, React.createElement(Routes, null,
+        React.createElement(Route, { path: '/', element: React.createElement(LandingPage) }),
+        React.createElement(Route, { path: '/login', element: React.createElement('main', { 'data-testid': 'motion-login' }) })))))))
+    assert.equal(ScrollSmoother.get().smooth(), 1.8)
+    assert.equal(env.select('landing-scroll-wrapper').style.position, 'fixed')
+    assert.equal(dom.window.document.querySelectorAll('.pin-spacer').length, 1)
+    await act(async () => new Promise(resolve => setTimeout(resolve, 10)))
+    await act(async () => {
+      desktop.matches = false
+      motion.matches = false
+      reduced.matches = true
+      desktop.dispatchEvent(new dom.window.Event('change'))
+      await new Promise(resolve => setTimeout(resolve, 40))
+    })
+    assert.ok(!ScrollSmoother.get())
+    assert.equal(env.select('landing-scroll-wrapper').style.position, '')
+    assert.equal(dom.window.document.querySelectorAll('.pin-spacer').length, 0)
+    assert.equal(dom.window.document.querySelector('.cs-header').style.position, '')
+    assert.equal(ScrollTrigger.getAll().length, 0)
+    await env.click('landing-skip-content')
+    await act(async () => new Promise(resolve => setTimeout(resolve, 40)))
+    assert.equal(dom.window.location.hash, '#cs-main')
+    assert.equal(dom.window.document.activeElement.id, 'cs-main')
+    await act(async () => {
+      desktop.matches = true
+      motion.matches = true
+      reduced.matches = false
+      desktop.dispatchEvent(new dom.window.Event('change'))
+      await new Promise(resolve => setTimeout(resolve, 40))
+    })
+    assert.ok(ScrollSmoother.get())
+    for (const style of ['classic', 'current', 'classic']) {
+      await env.click(`landing-style-${style}`)
+      assert.ok(ScrollSmoother.get())
+      assert.equal(dom.window.document.querySelectorAll('.pin-spacer').length, style === 'current' ? 1 : 0)
+    }
+    await env.click('landing-sign-in')
+    assert.ok(env.select('motion-login'))
+    assert.ok(!ScrollSmoother.get())
+    assert.equal(ScrollTrigger.getAll().length, 0)
+    assert.equal(rootElement.style.height, '100%')
+    assert.equal(dom.window.document.body.style.height, '')
   } finally { await env.destroy() }
 })

@@ -3,7 +3,19 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
 import { MagneticButton } from '@/components/MagneticButton'
 import { LandingDemo, LandingHeroPreview } from './LandingPreview'
+import { ClassicLanding } from './ClassicLanding'
+import { LandingMotion } from './LandingMotion'
 import './Landingpage.css'
+
+type LandingStyle = 'current' | 'classic'
+const landingStyleKey = 'codesense-landing-style'
+
+function readLandingStyle(): LandingStyle {
+  const saved = window.localStorage.getItem(landingStyleKey)
+  if (saved === null) return 'current'
+  if (saved === 'current' || saved === 'classic') return saved
+  throw new Error('The saved landing page style is invalid. Clear this site’s codesense-landing-style storage entry, then reload.')
+}
 
 const navigation = [
   { id: 'demo', label: 'Demo' }, { id: 'sandbox', label: 'Sandbox' },
@@ -23,39 +35,41 @@ export function LandingPage(): ReactElement {
   const navigate = useNavigate()
   const { isAuthenticated, isGuest, continueAsGuest } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [landingStyle, setLandingStyle] = useState<LandingStyle>(readLandingStyle)
+  const [styleError, setStyleError] = useState<string | null>(null)
 
   useEffect(() => {
     if (isAuthenticated) navigate('/home', { replace: true })
   }, [isAuthenticated, navigate])
-
-  useEffect(() => {
-    const elements = [document.documentElement, document.body, document.getElementById('root')]
-    const saved = elements.map(element => element === null ? null : {
-      element, overflow: element.style.overflow, height: element.style.height, minHeight: element.style.minHeight,
-    })
-    for (const entry of saved) {
-      if (entry === null) continue
-      entry.element.style.overflow = entry.element === document.documentElement ? 'auto' : 'visible'
-      entry.element.style.height = 'auto'
-      entry.element.style.minHeight = '100%'
-    }
-    return () => {
-      for (const entry of saved) {
-        if (entry === null) continue
-        entry.element.style.overflow = entry.overflow
-        entry.element.style.height = entry.height
-        entry.element.style.minHeight = entry.minHeight
-      }
-    }
-  }, [])
 
   const openSandbox = (): void => {
     if (!isAuthenticated && !isGuest) continueAsGuest()
     navigate('/sandbox')
   }
 
-  return <div className="cs-landing" data-testid="landing-page">
-    <a className="cs-skip-link" href="#cs-main">Skip to content</a>
+  const chooseLandingStyle = (style: LandingStyle): void => {
+    try {
+      window.localStorage.setItem(landingStyleKey, style)
+    } catch (error) {
+      if (!(error instanceof window.DOMException)) throw error
+      setStyleError(`The landing style could not be saved: ${error.message}. Allow site storage, then choose the style again.`)
+      return
+    }
+    setLandingStyle(style)
+    setMenuOpen(false)
+    setStyleError(null)
+  }
+
+  return <LandingMotion key={landingStyle}><div className="cs-landing" data-testid="landing-page" data-style={landingStyle}>
+    <div className="cs-style-toolbar cs-wrap">
+      <span id="cs-style-label">Page style</span>
+      <div role="group" aria-labelledby="cs-style-label">
+        <button type="button" data-testid="landing-style-current" aria-pressed={landingStyle === 'current'} onClick={() => chooseLandingStyle('current')}>Current</button>
+        <button type="button" data-testid="landing-style-classic" aria-pressed={landingStyle === 'classic'} onClick={() => chooseLandingStyle('classic')}>Classic</button>
+      </div>
+    </div>
+    {styleError && <p className="cs-style-error cs-wrap" role="alert">{styleError}</p>}
+    {landingStyle === 'classic' ? <ClassicLanding /> : <>
     <header className="cs-header" onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false) }}>
       <div className="cs-wrap cs-header-inner">
         <a className="cs-brand" href="#cs-top" aria-label="CodeSense home"><span className="cs-brand-mark"><img src="/CodeSense.png" alt="" width="72" height="72" /></span>CodeSense</a>
@@ -70,7 +84,7 @@ export function LandingPage(): ReactElement {
       </div>
     </header>
 
-    <main id="cs-main">
+    <main id="cs-main" tabIndex={-1}>
       <section className="cs-hero cs-wrap" id="cs-top" aria-labelledby="cs-hero-title">
         <div className="cs-hero-copy">
           <p className="cs-eyebrow"><span /> C++ learning, made visible</p>
@@ -114,5 +128,6 @@ export function LandingPage(): ReactElement {
     </main>
 
     <footer className="cs-footer cs-wrap"><div className="cs-footer-grid"><div><a className="cs-brand" href="#cs-top">CodeSense<span className="cs-status-dot" /></a><p>Learn C++.<br />Understand the logic.</p></div><div><h3>Explore</h3><a href="#cs-demo">Interactive example</a><button type="button" onClick={openSandbox}>Sandbox</button><a href="#cs-campaign">Campaign</a></div><div><h3>Learn</h3><Link to="/tutorials">Tutorials</Link><Link to="/manual">User manual</Link><a href="#cs-questions">Questions</a></div><div><h3>Your account</h3><Link to="/login">Sign in</Link><Link to="/signup">Create an account</Link><Link to="/forgot-password">Reset secret code</Link></div></div><div className="cs-footer-bottom"><span>© {new Date().getFullYear()} CodeSense</span><span>An educational C++ analysis and learning platform.</span></div></footer>
-  </div>
+    </>}
+  </div></LandingMotion>
 }

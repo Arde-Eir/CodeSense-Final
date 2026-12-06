@@ -476,16 +476,6 @@ const STYLE_CSS = `
     border-radius: 8px; padding: 5px 12px;
     font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #3fb950; font-weight: 700;
   }
-  .campaign-exit-link {
-    display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
-    flex-shrink: 0; text-decoration: none; touch-action: manipulation;
-    background: transparent; border: 1px solid #444c56; color: #8b949e;
-    padding: 7px 14px; border-radius: 6px; font-weight: 600; font-size: 11px;
-    letter-spacing: 0.5px; cursor: pointer;
-    font-family: 'IBM Plex Mono', monospace; transition: color 0.15s, border-color 0.15s;
-  }
-  .campaign-exit-link:hover { border-color: #f85149; color: #f85149; }
-
   .hero {
     position: relative; border-radius: 16px; overflow: hidden;
     margin-bottom: 28px; padding: 28px clamp(20px, 3vw, 36px);
@@ -657,11 +647,6 @@ const STYLE_CSS = `
       padding: 8px 14px !important;
       font-size: 13px !important;
       min-height: 40px !important;
-    }
-    .campaign-exit-link {
-      padding: 8px 14px !important;
-      font-size: 12px !important;
-      min-height: 44px !important;
     }
     .level-grid {
       grid-template-columns: minmax(0, 1fr) !important;

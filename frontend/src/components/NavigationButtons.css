@@ -1,0 +1,35 @@
+.cs-nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 15px;
+  border: 1px solid #354354;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1a2430, #111923);
+  color: #d9e4f0;
+  box-shadow: inset 0 1px 0 #ffffff0a, 0 3px 8px #00000024;
+  font: 600 13px/1.2 'IBM Plex Sans', sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+}
+.cs-nav-icon { width: 18px; height: 18px; flex-shrink: 0; color: #a4c9e9; transition: transform .18s ease; }
+.cs-nav-button[aria-expanded='true'] { border-color: #589acc; background: #162c3f; color: #d5edff; }
+.cs-nav-button:focus-visible { outline: 2px solid #82c6ff; outline-offset: 3px; }
+.cs-nav-button:disabled { opacity: .45; cursor: wait; }
+@media (hover: hover) {
+  .cs-nav-button:hover:not(:disabled) { border-color: #6087ac; background: linear-gradient(180deg, #203247, #162333); color: #eef7ff; box-shadow: inset 0 1px 0 #ffffff0d, 0 4px 14px #00000033; }
+  .cs-nav-button:hover:not(:disabled) .cs-nav-icon-back { transform: translateX(-2px); }
+  .cs-nav-button--exit:hover:not(:disabled) { border-color: #a3656a; background: linear-gradient(180deg, #32232c, #211920); color: #ffd8d8; }
+  .cs-nav-button--exit:hover:not(:disabled) .cs-nav-icon-exit { color: #f3aaaa; transform: translateX(2px); }
+}
+.cs-nav-button:active:not(:disabled) { background: #101b27; box-shadow: inset 0 2px 5px #00000040; }
+@media (prefers-reduced-motion: reduce) {
+  .cs-nav-button, .cs-nav-icon { transition: none; }
+  .cs-nav-button .cs-nav-icon { transform: none !important; }
+}

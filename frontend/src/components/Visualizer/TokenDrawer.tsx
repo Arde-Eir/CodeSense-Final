@@ -205,8 +205,6 @@ export const TokenDrawer: React.FC<TokenDrawerProps> = ({ tokens, isOpen, onClos
         @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         .token-card:hover { border-color: #79c0ff !important; transform: translateX(-4px); transition: all 0.2s; }
-        .custom-scroll::-webkit-scrollbar { width: 6px; }
-        .custom-scroll::-webkit-scrollbar-thumb { background: #30363d; border-radius: 10px; }
         input:focus { border-color: #58a6ff !important; box-shadow: 0 0 0 3px rgba(88,166,255,0.15); }
       `}</style>
     </>
