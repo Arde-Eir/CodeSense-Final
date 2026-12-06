@@ -7,6 +7,7 @@ create table if not exists codesense_private.password_recovery_limits (
     window_start timestamptz not null,
     attempts integer not null
 );
+alter table codesense_private.password_recovery_limits enable row level security;
 revoke all on codesense_private.password_recovery_limits from public, anon, authenticated;
 
 create table if not exists public.password_recovery_requests (

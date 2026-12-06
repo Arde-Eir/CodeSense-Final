@@ -153,7 +153,10 @@ after(async () => {
 })
 
 test('SQL denies public queue access and unauthorized approval; submission deduplicates and throttles without exposing account existence', async () => {
+  const limitsSecurity = await database.query("select relrowsecurity from pg_class where oid = 'codesense_private.password_recovery_limits'::regclass")
+  assert.equal(limitsSecurity.rows[0].relrowsecurity, true)
   for (const [role, actor] of [['anon', ''], ['authenticated', learner], ['authenticated', banned]]) {
+    await assert.rejects(queryAs(role, actor, 'select * from codesense_private.password_recovery_limits', []), { code: '42501' })
     await assert.rejects(queryAs(role, actor, 'select public.admin_notification_counts()', []), { code: '42501' })
     await assert.rejects(queryAs(role, actor, 'select public.approve_password_recovery_request($1,$2,$3)', [randomUUID(), admin, 'I verified the owner through the existing school records.']), { code: '42501' })
     const query = queryAs(role, actor, 'select * from public.password_recovery_requests', [])
