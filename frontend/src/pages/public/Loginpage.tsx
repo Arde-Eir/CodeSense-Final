@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { authQuota } from '@/services/supabaseQuotaNotices'
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
@@ -199,6 +201,7 @@ export const LoginPage: React.FC = () => {
 
           {error && <p role="alert" data-testid="login-error" style={{ color: '#ff4444', fontSize: '13px', textAlign: 'center' }}>{error}</p>}
 
+          <SupabaseQuotaWarning id="login-quota" notice={authQuota} />
           <button type="submit" disabled={isLoading} style={primaryBtnStyle}>
             {isLoading ? 'DECRYPTING...' : 'LOGIN'}
           </button>

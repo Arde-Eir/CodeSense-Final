@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { adminAccessRequestQuota } from '@/services/supabaseQuotaNotices'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
@@ -55,7 +57,7 @@ function ProfessionalAccessRequest(): ReactElement {
 
 export default function AdminAccessRequestPage(): ReactElement {
   const { user, isAdmin } = useAuth()
-  return <main className="access-request-page"><div className="access-request-card"><Link to="/home">← Dashboard</Link><h1>Request administrator access</h1>
+  return <main className="access-request-page"><div className="access-request-card"><Link to="/home">← Dashboard</Link><h1>Request administrator access <SupabaseQuotaWarning id="access-request-quota" notice={adminAccessRequestQuota} /></h1>
     {isAdmin ? <p>You already have administrator access. <Link to="/admin">Open Admin Panel</Link></p>
       : user?.userType === 'professional' ? <ProfessionalAccessRequest key={user.id} />
         : <p>Administrator-access requests are available to Professional accounts. <Link to="/profile">Open Profile Settings</Link></p>}

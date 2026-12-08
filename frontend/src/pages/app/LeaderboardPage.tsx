@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { leaderboardQuota } from '@/services/supabaseQuotaNotices'
 import React, { useCallback, useEffect, useState, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
@@ -445,6 +447,7 @@ const GlobalLeaderboardPage: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '22px' }}>🏆</span>
           <span style={{ color: '#e6edf3', fontSize: '18px', fontWeight: '700' }}>Leaderboard</span>
+          <SupabaseQuotaWarning id="leaderboard-quota" notice={leaderboardQuota} />
         </div>
         <div style={{ color: '#8b949e', fontSize: '12px' }}>
           {total > 0 && `${total} player${total !== 1 ? 's' : ''}`}

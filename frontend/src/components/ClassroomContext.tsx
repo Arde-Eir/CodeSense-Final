@@ -66,9 +66,10 @@ export function ClassroomBoundary({ children }: { children: ReactNode }): ReactE
   return <ClassroomProvider key={user?.id ?? 'guest'} userId={user?.id ?? null}>{children}</ClassroomProvider>
 }
 
+/** Managers can demonstrate lessons; learner writes still require active enrollment. */
 export function ClassroomActivityGate({ children }: { children: ReactElement }): ReactElement {
   const { section } = useClassroom()
-  if (section && (section.archived_at !== null || section.removed_at !== null || !section.enrolled)) return <main className="classroom-page">
+  if (section && !section.can_manage && (section.archived_at !== null || section.removed_at !== null || !section.enrolled)) return <main className="classroom-page">
     <h1>Section records are available for review</h1>
     <p>Playing and saving activities requires active enrollment in an open section. You can review standings and saved student records in the section workspace.</p>
     <Link to="/classrooms">Open section records</Link>

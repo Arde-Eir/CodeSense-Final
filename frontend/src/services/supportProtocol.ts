@@ -19,18 +19,17 @@ export const parseSupportChatText = (value: unknown): string => {
 export const appendSupportChatMessage = (messages: SupportChatMessage[], message: SupportChatMessage): SupportChatMessage[] =>
   messages.some(item => item.id === message.id) ? messages : [...messages, message].slice(-100)
 
+export type SupportSignal = { kind: 'offer' | 'answer'; sdp: string } | { kind: 'ice'; candidate: RTCIceCandidateInit }
+
 export type SupportMessage = { senderId: string } & (
   | { kind: 'ready'; viewerId: string }
   | { kind: 'started'; viewerId: string; streamId: string }
-  | { kind: 'video'; streamId: string; sequence: number; data: string }
+  | (SupportSignal & { streamId: string })
   | { kind: 'heartbeat' | 'ended'; streamId: string }
   | { kind: 'control'; streamId: string; sequence: number; command: SupportControl }
   | { kind: 'control-error'; streamId: string; message: string }
   | { kind: 'chat'; streamId: string; id: string; text: string }
 )
-
-// 48 KB of binary video becomes 64 KB of base64, below Realtime's 256 KB limit.
-export const SUPPORT_VIDEO_PACKET_BYTES = 48_000
 
 const record = (value: unknown): Record<string, unknown> => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -59,6 +58,19 @@ export const parseSupportMessage = (value: unknown): SupportMessage => {
   if (message.kind === 'ready') return { kind: 'ready', senderId, viewerId: nonemptyString(message.viewerId, 'viewerId') }
   const streamId = nonemptyString(message.streamId, 'streamId')
   if (message.kind === 'started') return { kind: 'started', senderId, streamId, viewerId: nonemptyString(message.viewerId, 'viewerId') }
+  if (message.kind === 'offer' || message.kind === 'answer') {
+    if (typeof message.sdp !== 'string' || !message.sdp.length || message.sdp.length > 128000) throw new TypeError('Live help received an invalid WebRTC description.')
+    return { kind: message.kind, senderId, streamId, sdp: message.sdp }
+  }
+  if (message.kind === 'ice') {
+    const candidate = record(message.candidate)
+    if (typeof candidate.candidate !== 'string' || candidate.candidate.length > 8192 ||
+      !(candidate.sdpMid === null || typeof candidate.sdpMid === 'string' && candidate.sdpMid.length <= 256) ||
+      !(candidate.sdpMLineIndex === null || typeof candidate.sdpMLineIndex === 'number' && Number.isInteger(candidate.sdpMLineIndex) && candidate.sdpMLineIndex >= 0 && candidate.sdpMLineIndex <= 65535)) {
+      throw new TypeError('Live help received an invalid ICE candidate.')
+    }
+    return { kind: 'ice', senderId, streamId, candidate: { candidate: candidate.candidate, sdpMid: candidate.sdpMid, sdpMLineIndex: candidate.sdpMLineIndex } }
+  }
   if (message.kind === 'heartbeat' || message.kind === 'ended') return { kind: message.kind, senderId, streamId }
   if (message.kind === 'control-error') return { kind: 'control-error', senderId, streamId, message: nonemptyString(message.message, 'message') }
   if (message.kind === 'chat') return {
@@ -66,13 +78,6 @@ export const parseSupportMessage = (value: unknown): SupportMessage => {
   }
   const sequence = sequenceNumber(message.sequence)
   if (message.kind === 'control') return { kind: 'control', senderId, streamId, sequence, command: parseSupportControl(message.command) }
-  if (message.kind === 'video') {
-    if (typeof message.data !== 'string' || message.data.length === 0 || message.data.length > SUPPORT_VIDEO_PACKET_BYTES * 4 / 3 ||
-      message.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(message.data)) {
-      throw new TypeError('Live help received an invalid or oversized video packet.')
-    }
-    return { kind: 'video', senderId, streamId, sequence, data: message.data }
-  }
   throw new TypeError(`Live help received an unsupported message kind: ${String(message.kind)}.`)
 }
 

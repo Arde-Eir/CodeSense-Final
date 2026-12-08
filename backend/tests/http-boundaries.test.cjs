@@ -40,4 +40,37 @@ test('rapid repeated analysis reaches the configured limit with an accurate retr
   }
   assert.deepEqual(results.map(result => result.status), [200, 200, 429]);
   assert.match(results[2].body.errors[0].message, /Wait 10 seconds/);
+  for (const path of ['/api/ANALYZE', '/api/analyze/']) {
+    const response = await fetch(`${await origin}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceCode: 'int main(){return 0;}' }),
+    });
+    assert.equal(response.status, 429);
+  }
+});
+
+test('classroom relay configuration requires authentication and is never cacheable', async () => {
+  const response = await fetch(`${await origin}/api/classroom-teaching/30000000-0000-0000-0000-000000000001/ice`);
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(typeof (await response.json()).error, 'string');
+});
+
+test('live-help relay credentials require authentication and are never cacheable', async () => {
+  const response = await fetch(`${await origin}/api/live-support/30000000-0000-0000-0000-000000000001/ice`);
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(typeof (await response.json()).error, 'string');
+});
+
+test('malformed request JSON does not echo sensitive request contents in the error response', async () => {
+  const marker = 'synthetic-sensitive-input';
+  const response = await fetch(`${await origin}/api/admin/analyzer/preview`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: `{"secretCode": "${marker}" invalid}`,
+  });
+  assert.equal(response.status, 400);
+  const body = await response.text();
+  assert.ok(!body.includes(marker));
+  assert.match(body, /Invalid JSON request body/);
 });

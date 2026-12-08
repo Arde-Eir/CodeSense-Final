@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { recentActivityQuota, userManagementQuota, auditQuota, announcementQuota } from '@/services/supabaseQuotaNotices'
 import { AdminRecordCell } from './AdminRecordCell'
 import React, { useState } from 'react'
 import type { ProfileImageUrls } from '@/services/ProfileImages'
@@ -77,7 +79,7 @@ export const AdminDashboardTab: React.FC<{
                   <div className="row mt-3">
                     <div className="col-12">
                       <div className="card">
-                        <div className="card-header"><h3 className="card-title">Recent Activity</h3></div>
+                        <div className="card-header"><h3 className="card-title">Recent Activity <SupabaseQuotaWarning id="admin-activity-quota" notice={recentActivityQuota} /></h3></div>
                         {auditError && <div role="alert" className="alert alert-danger m-3">{auditError} Previously loaded entries may be outdated.</div>}
                         <div className="table-responsive admin-records">
                           <table role="table" className="admin-record-table table table-vcenter card-table">
@@ -156,7 +158,7 @@ export const AdminUsersTab: React.FC<{
 <>
 <div className="card">
                   <div className="card-header">
-                    <h3 className="card-title">User Management</h3>
+                    <h3 className="card-title">User Management <SupabaseQuotaWarning id="admin-users-quota" notice={userManagementQuota} /></h3>
                     <div className="card-options" style={{ gap: '8px', display: 'flex', alignItems: 'center' }}>
                       <input
                         data-testid="admin-user-search" aria-label="Search users"
@@ -302,7 +304,7 @@ export const AdminAuditTab: React.FC<{
 }> = ({ auditLogs, auditLoading, auditError, fetchAuditLogs }) => (
 <div className="card" data-testid="admin-audit-log" aria-busy={auditLoading}>
                   <div className="card-header">
-                    <h3 className="card-title">Admin Audit Log</h3>
+                    <h3 className="card-title">Admin Audit Log <SupabaseQuotaWarning id="admin-audit-quota" notice={auditQuota} /></h3>
                     <div className="card-options">
                       <button type="button" data-testid="admin-audit-refresh" className="btn btn-sm btn-outline-primary" disabled={auditLoading} onClick={() => { void fetchAuditLogs() }}>
                         <i className="ti ti-refresh me-1" />{auditLoading ? 'Refreshing…' : 'Refresh'}
@@ -438,7 +440,7 @@ export const AdminAnnouncementsTab: React.FC<{
 <div className="row admin-content-grid">
                   <div className="col-md-5">
                     <div className="card">
-                      <div className="card-header"><h3 className="card-title">New Announcement</h3></div>
+                      <div className="card-header"><h3 className="card-title">New Announcement <SupabaseQuotaWarning id="admin-announcements-quota" notice={announcementQuota} /></h3></div>
                       <div className="card-body">
                         <div className="mb-3">
                           <label className="form-label">Title</label>

@@ -8,7 +8,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/viteTestServer.mjs'
 
 const backendRequire = createRequire(new URL('../../backend/package.json', import.meta.url))
 backendRequire('ts-node').register({ project: fileURLToPath(new URL('../../backend/tsconfig.json', import.meta.url)) })
@@ -50,7 +50,6 @@ process.env.VITE_SENTRY_DSN = ''
 // The browser-only editor and graph are replaced; application state and HTTP processing remain real.
 const server = await createServer({
   root: fileURLToPath(new URL('../', import.meta.url)),
-  cacheDir: fileURLToPath(new URL(`../node_modules/.vite/application-review-${process.pid}`, import.meta.url)),
   server: { middlewareMode: true, hmr: false, ws: false },
   optimizeDeps: { noDiscovery: true }, appType: 'custom',
   plugins: [{
@@ -68,7 +67,8 @@ const { SandboxPage } = await server.ssrLoadModule('/src/pages/app/SandboxPage.t
 const { SandboxPreview } = await server.ssrLoadModule('/src/pages/public/SandboxPreview.tsx')
 const { ProtectedRoute } = await server.ssrLoadModule('/src/routes/guards.tsx')
 const { AuthContext } = await server.ssrLoadModule('/src/components/AuthContext.ts')
-const { ClassroomBoundary } = await server.ssrLoadModule('/src/components/ClassroomContext.tsx')
+const { ClassroomBoundary, ClassroomActivityGate } = await server.ssrLoadModule('/src/components/ClassroomContext.tsx')
+const { ClassroomContext } = await server.ssrLoadModule('/src/components/ClassroomState.ts')
 const { analyzeCode, cancelAnalysis } = await server.ssrLoadModule('/src/services/api.ts')
 const { findPreprocessorDependencyErrors } = await server.ssrLoadModule('/src/services/PreprocessorDependencies.ts')
 const { validateGraph } = await server.ssrLoadModule('/src/services/GraphValidator.ts')
@@ -110,6 +110,51 @@ function context() {
     async login() {}, async signup() {}, logout() {}, continueAsGuest() {}, goBack() {}, async refreshMaintenanceMode() {},
   }
 }
+
+test('professor Sandbox runs the real analyzer without enrollment or changing saved personal drafts', async () => {
+  const env = environment(5_000_000)
+  const user = { id: '10000000-0000-0000-0000-000000000002', playerName: 'Professor A', totalXP: 5000, currentLevel: 2 }
+  const section = {
+    id: '20000000-0000-0000-0000-000000000001', name: 'IT 1-A', term: 'Semester 1',
+    owner_id: user.id, professor_name: user.playerName, professor_email: 'professor@example.com',
+    can_manage: true, enrolled: false, archived_at: null, removed_at: null, totalxp: 0, currentlevel: 1,
+  }
+  const select = id => env.dom.window.document.querySelector(`[data-testid="${id}"]`)
+  const unexpectedSave = async () => { throw new Error('Teaching preview must not update student records.') }
+  try {
+    env.dom.window.localStorage.setItem('professor-personal-draft', 'Personal practice draft')
+    env.dom.window.sessionStorage.setItem('cs-sandbox-restore', 'Saved personal source')
+    const storedBefore = [...Object.entries(env.dom.window.localStorage)]
+    await act(async () => env.root.render(React.createElement(MemoryRouter, { initialEntries: ['/sandbox'] },
+      React.createElement(AuthContext.Provider, { value: { ...context(), user, isGuest: false, isAuthenticated: true } },
+        React.createElement(ClassroomContext.Provider, { value: { section, refreshSection: unexpectedSave } },
+          React.createElement(ClassroomActivityGate, null, React.createElement(SandboxPage)))))))
+    assert.ok(select('sandbox-classroom-context'))
+    assert.notEqual(select('review-editor').value, 'Saved personal source')
+    await act(async () => {
+      const editor = select('review-editor')
+      Object.getOwnPropertyDescriptor(env.dom.window.HTMLTextAreaElement.prototype, 'value').set.call(editor, 'int main(){return 0;}')
+      editor.dispatchEvent(new env.dom.window.Event('input', { bubbles: true }))
+    })
+    const analysisRequest = once(proxy, 'request', { signal: AbortSignal.timeout(45_000) })
+    await act(async () => {
+      select('sandbox-analyze').click()
+      const [request, response] = await analysisRequest
+      assert.equal(request.url, '/api/analyze')
+      await once(response, 'finish', { signal: AbortSignal.timeout(45_000) })
+      assert.equal(response.statusCode, 200)
+    })
+    for (let attempt = 0; attempt < 200 && select('sandbox-analyze').disabled; attempt++) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)) })
+    }
+    assert.equal(select('sandbox-analyze').disabled, false)
+    assert.notEqual(select('sandbox-analysis-status').getAttribute('data-status'), 'error')
+    assert.equal(select('sandbox-analysis-error'), null)
+    assert.ok(select('review-graph'))
+    assert.deepEqual([...Object.entries(env.dom.window.localStorage)], storedBefore)
+    assert.equal(env.dom.window.sessionStorage.getItem('cs-sandbox-restore'), 'Saved personal source')
+  } finally { await env.close() }
+})
 
 test('public Sandbox preview analyzes without a guest session, preserves saved drafts and exits to the homepage', async () => {
   const env = environment(10_000_000)

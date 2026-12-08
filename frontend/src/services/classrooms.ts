@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PostgrestError } from '@supabase/supabase-js'
-import type { MissionProgress } from '@/types/campaign'
+import { isCampaignPhase, type MissionProgress, type Phase } from '@/types/campaign'
 
 export const CLASSROOMS_ENABLED = import.meta.env.VITE_CLASSROOMS_ENABLED === 'true'
 export const CLASSROOM_PAGE_SIZE = 20
@@ -11,6 +11,8 @@ export interface ClassroomSection {
   name: string
   term: string
   owner_id: string
+  professor_name: string
+  professor_email: string | null
   archived_at: string | null
   can_manage: boolean
 }
@@ -42,6 +44,9 @@ export interface StudentAdjustment { totalxp: number; leaderboardVisible: boolea
 export interface StudentAdjustmentRecord { request_id: string; previous_xp: number; totalxp: number; leaderboard_visible: boolean; reason: string; created_at: string }
 export const MAX_SECTION_XP = 2_000_000_000
 export interface SectionStandings { rows: SectionStudent[]; total: number; myRank: number | null }
+export interface ClassroomQuestInsight { id: string; title: string; phase: Phase; started: number; completed: number; averageAttempts: number | null; averageHints: number | null }
+export interface ClassroomInsightLevel { phase: Phase; total: number }
+export interface ClassroomLearningInsights { students: number; total: number; filteredTotal: number; levels: ClassroomInsightLevel[]; completions: number; weeklyAnalyses: number; rows: ClassroomQuestInsight[] }
 export interface SectionCompletion {
   levelled_up: boolean
   new_level: number
@@ -53,7 +58,7 @@ export interface SectionProgressRecord { id: string; questid: string; quest_titl
 export interface SectionAnalysisRecord { id: string; cognitive_complexity: number; createdat: string }
 interface DatabaseRead { data: unknown; error: PostgrestError | null; status: number; count: number | null }
 
-async function readDatabase(operation: string, execute: () => PromiseLike<DatabaseRead>): Promise<DatabaseRead> {
+export async function readDatabase(operation: string, execute: () => PromiseLike<DatabaseRead>): Promise<DatabaseRead> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const result = await execute()
@@ -117,11 +122,12 @@ export function requireSectionId(value: unknown): string {
 }
 function section(value: unknown): ClassroomSection {
   const row = record(value)
-  return { id: requireSectionId(row.id), name: text(row.name, 'name'), term: text(row.term, 'term'), owner_id: requireSectionId(row.owner_id), archived_at: optionalText(row.archived_at, 'archived_at'), can_manage: boolean(row.can_manage, 'can_manage') }
+  if (typeof row.professor_name !== 'string' || !(row.professor_email === null || typeof row.professor_email === 'string')) throw new TypeError('Classroom professor details are not installed. Apply backend/database/classroom_identity.sql in Supabase, then refresh.')
+  return { id: requireSectionId(row.id), name: text(row.name, 'name'), term: text(row.term, 'term'), owner_id: requireSectionId(row.owner_id), professor_name: row.professor_name, professor_email: row.professor_email, archived_at: optionalText(row.archived_at, 'archived_at'), can_manage: boolean(row.can_manage, 'can_manage') }
 }
 
 /** Optimistic or idempotent database operations may retry transient service failures. */
-async function request(operation: string, parameters: Record<string, string | number | boolean | string[] | null>): Promise<unknown> {
+export async function request(operation: string, parameters: Record<string, string | number | boolean | string[] | null>): Promise<unknown> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const response = await supabase.rpc(operation, parameters)
@@ -151,6 +157,25 @@ export async function listClassrooms(offset: number): Promise<{ rows: ClassroomS
   const result = record(await request('list_classroom_sections', { p_offset: offset }))
   if (!Array.isArray(result.rows)) throw new TypeError('Classroom list is not an array.')
   return { total: integer(result.total, 'total'), rows: result.rows.map(value => { const raw = record(value); return { ...section(raw), created_at: text(raw.created_at, 'created_at'), students: integer(raw.students, 'students') } }) }
+}
+export async function readClassroomLearningInsights(sectionId: string, offset: number, phase: Phase | null): Promise<ClassroomLearningInsights> {
+  const result = record(await request('classroom_learning_insights', { p_section_id: sectionId, p_offset: offset, p_phase: phase }))
+  if (!Array.isArray(result.rows)) throw new TypeError('Classroom learning insights must contain quest rows.')
+  if (!Array.isArray(result.levels)) throw new TypeError('Classroom level navigation is not installed. Reapply backend/database/classroom_learning_insights.sql, then refresh.')
+  const parsePhase = (value: unknown): Phase => {
+    const phase = text(value, 'phase')
+    if (!isCampaignPhase(phase)) throw new TypeError(`Classroom insight phase ${phase} is not a valid Campaign level.`)
+    return phase
+  }
+  const average = (value: unknown, field: string): number | null => {
+    if (value === null) return null
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new TypeError(`Classroom insight ${field} must be a nonnegative number or null.`)
+    return value
+  }
+  return {
+    students: integer(result.students, 'students'), total: integer(result.total, 'total'), filteredTotal: integer(result.filtered_total, 'filtered_total'), levels: result.levels.map(value => { const row = record(value); return { phase: parsePhase(row.phase), total: integer(row.total, 'level total') } }), completions: integer(result.completions, 'completions'), weeklyAnalyses: integer(result.weekly_analyses, 'weekly_analyses'),
+    rows: result.rows.map(value => { const row = record(value); return { id: requireSectionId(row.id), title: text(row.title, 'title'), phase: parsePhase(row.phase), started: integer(row.started, 'started'), completed: integer(row.completed, 'completed'), averageAttempts: average(row.average_attempts, 'average_attempts'), averageHints: average(row.average_hints, 'average_hints') } }),
+  }
 }
 export async function readSectionStandings(sectionId: string, offset: number, search: string): Promise<SectionStandings> {
   const result = record(await request('classroom_standings', { p_section_id: sectionId, p_offset: offset, p_search: search }))
@@ -193,6 +218,8 @@ export async function readStudentAdjustments(sectionId: string, userId: string):
 }
 export async function grantClassroomProfessor(playerName: string): Promise<void> { await request('grant_classroom_professor', { p_playername: playerName }) }
 export async function revokeClassroomProfessor(playerName: string): Promise<void> { await request('revoke_classroom_professor', { p_playername: playerName }) }
+export async function enableClassroomProfessor(): Promise<void> { await request('enable_classroom_professor', {}) }
+export async function disableClassroomProfessor(): Promise<void> { await request('disable_classroom_professor', {}) }
 export async function resetSectionQuest(sectionId: string, questId: string): Promise<void> { await request('classroom_reset_quest', { p_section_id: sectionId, p_questid: questId }) }
 export async function completeSectionQuest(sectionId: string, questId: string, activities: string[], hints: number, duration: number | null): Promise<SectionCompletion> {
   const row = record(await request('classroom_complete_quest', { p_section_id: sectionId, p_questid: questId, p_completed_activities: activities, p_hintsused: hints, p_completion_time_seconds: duration }))

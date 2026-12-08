@@ -6,7 +6,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/viteTestServer.mjs'
 
 const professional = '10000000-0000-0000-0000-000000000001'
 const administrator = '10000000-0000-0000-0000-000000000002'

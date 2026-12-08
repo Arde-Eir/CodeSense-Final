@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 import { once } from 'node:events'
 import { createServer as createHttpServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
+import { createServer } from './helpers/viteTestServer.mjs'
 import { randomUUID } from 'node:crypto'
 
 // Exercise the real Supabase client over HTTP without creating hosted accounts.

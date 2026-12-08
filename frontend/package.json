@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "node --env-file=.env.example --test tests/*.test.mjs",
+    "test": "node --env-file=.env.example --test tests/*.test.mjs && node --env-file=.env.example --test --test-concurrency=1 tests/*.browser.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,10 +17,11 @@
     "@xyflow/react": "^12.10.0",
     "gsap": "^3.15.1",
     "lenis": "^1.3.30",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.18.1"
+    "react-router-dom": "^7.18.1",
+    "tus-js-client": "^4.3.1"
   },
   "overrides": {
     "dompurify": "^3.4.11",

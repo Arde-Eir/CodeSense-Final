@@ -1,5 +1,8 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { progressQuota } from '@/services/supabaseQuotaNotices'
 import { readSectionStandings, learningProgressQuery, learningReportsQuery, learningProfileQuery } from '@/services/classrooms';
 import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
+import { ClassroomProgressPage } from './ClassroomProgressPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
@@ -286,6 +289,11 @@ function uniqueCompletedQuestCount(missions: MissionProgress[]): number {
 
 
 export const ProgressPage: React.FC = () => {
+  const { section } = useClassroom();
+  return section?.can_manage ? <ClassroomProgressPage key={section.id} /> : <LearnerProgressPage />;
+};
+
+const LearnerProgressPage: React.FC = () => {
   const navigate = useNavigate();
   const { user: accountUser } = useAuth();
   const user = useLearningProfile(accountUser);
@@ -606,7 +614,7 @@ export const ProgressPage: React.FC = () => {
         </button>
         <div className="prog-title-group" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 20 }}>📊</span>
-          <h1 style={{ color: 'white', margin: 0, fontSize: 20, fontWeight: 600 }}>Progress Report</h1>
+          <h1 style={{ color: 'white', margin: 0, fontSize: 20, fontWeight: 600 }}>Progress Report <SupabaseQuotaWarning id="progress-quota" notice={progressQuota} /></h1>
         </div>
         <div className="prog-actions" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="prog-share-btn" onClick={shareProgress}

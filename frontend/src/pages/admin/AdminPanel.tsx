@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { questPublishingQuota } from '@/services/supabaseQuotaNotices'
 import { AdminRecordCell } from './AdminRecordCell'
 // Scope Tabler styles to this page to prevent style bleed.
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
@@ -14,7 +16,8 @@ import {
   validateQuestBuilderForm,
   type HintActivityScope,
 } from '@/admin/adminHelpers'
-import { extractTextFromPdf, generateQuestDraftFromText } from '@/admin/questAutoGenerator'
+import { dissectQuestText, extractTextFromPdf, type GeneratedQuestDraft } from '@/admin/questAutoGenerator'
+import { PdfContentOrganizer, type PdfContentImport } from './PdfContentOrganizer'
 import { generateQuestHintRows } from '@/admin/questHints'
 import { assertAdminAuditReady, readAuditLogs, type AuditEntry } from '@/admin/adminAudit'
 import { isCampaignPhase, levelForPhase, phaseForLevel, PHASE_DEFAULTS } from '@/types/campaign'
@@ -181,8 +184,7 @@ export const AdminPanel: React.FC = () => {
   const [fixPopResult,   setFixPopResult]   = useState<string | null>(null)
   const [autoQuestLoading, setAutoQuestLoading] = useState(false)
   const [autoQuestResult, setAutoQuestResult] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
-  const questGenerationState = useRef({ form: questForm, replaceTarget })
-  useEffect(() => { questGenerationState.current = { form: questForm, replaceTarget } }, [questForm, replaceTarget])
+  const [pdfImport, setPdfImport] = useState<PdfContentImport | null>(null)
   const qSet = (patch: Partial<QuestFormState>) => setQuestForm(p => ({ ...p, ...patch }))
   const setQuestActivity = (activity: QuestActivityFlag, checked: boolean) => {
     setQuestForm(previous => ({ ...previous, [activity]: checked }))
@@ -217,11 +219,11 @@ export const AdminPanel: React.FC = () => {
   }, [questForm, replaceTarget, user?.id])
 
   useEffect(() => {
-    if (!hasQuestContent(questForm)) return
+    if (!hasQuestContent(questForm) && !pdfImport) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [questForm])
+  }, [questForm, pdfImport])
 
   const questLevelOptions = useMemo(() => {
     const levels = new Set<number>([1, 2, 3, questForm.level])
@@ -354,19 +356,27 @@ export const AdminPanel: React.FC = () => {
       showToast('Please upload a PDF file', 'error')
       return
     }
-    if (hasQuestContent(questForm) && !window.confirm('Replace the current unsaved quest draft with the PDF-generated draft?')) return
-
     setAutoQuestLoading(true)
     setAutoQuestResult(null)
-    const initialDraft = questGenerationState.current
     try {
       const text = await extractTextFromPdf(file)
-      const draft = generateQuestDraftFromText(text, file.name)
-      if (questGenerationState.current !== initialDraft) {
-        throw new Error('The quest draft changed while the PDF was being read. Your edits have been kept; upload the PDF again to replace them.')
-      }
-      const validation = validateQuestBuilderForm({ ...initialDraft.form, ...draft })
-      if (!validation.ok) throw new Error(`Generated draft is invalid: ${validation.errors.join(' ')}`)
+      const { title, sections } = dissectQuestText(text, file.name)
+      setPdfImport({ fileName: file.name, sourceText: text, title, sections })
+      showToast('PDF sections ready. Organize the content and preview the quest.', 'success')
+    } catch (error: unknown) {
+      const message = errorMessage(error)
+      setAutoQuestResult({ kind: 'error', message })
+      showToast(message, 'error')
+    } finally {
+      setAutoQuestLoading(false)
+    }
+  }
+
+  const applyPdfQuest = (draft: GeneratedQuestDraft): void => {
+    const validation = validateQuestBuilderForm({ ...questForm, ...draft })
+    if (!validation.ok) throw new Error(`Generated draft is invalid: ${validation.errors.join(' ')}`)
+    try {
+      if (hasQuestContent(questForm) && !window.confirm('Replace the current unsaved quest draft with this reviewed PDF quest?')) return
       setQuestForm(prev => ({
         ...defaultQF(),
         ...draft,
@@ -380,6 +390,9 @@ export const AdminPanel: React.FC = () => {
         drop_zones: [],
       }))
       setReplaceTarget('')
+      setPdfImport(null)
+      setQuestSubTab('create')
+      setQuestEditorSection('basic')
       const missingActivities: string[] = []
       if (!draft.act_mc) missingActivities.push('Quiz needs distinct definitions or code examples with answerable blanks.')
       if (!draft.act_balloon) missingActivities.push('Balloon Pop needs questions with short answer labels from the material.')
@@ -394,8 +407,6 @@ export const AdminPanel: React.FC = () => {
       const message = errorMessage(error)
       setAutoQuestResult({ kind: 'error', message })
       showToast(message, 'error')
-    } finally {
-      setAutoQuestLoading(false)
     }
   }
 
@@ -1197,6 +1208,9 @@ export const AdminPanel: React.FC = () => {
                 }}>Discard damaged draft</button>}
               </div>}
               {avatarError && tab === 'users' && <div className="alert alert-warning" role="alert">{avatarError}</div>}
+              <div hidden={tab !== 'quests'}>
+                {pdfImport && <PdfContentOrganizer material={pdfImport} onApply={applyPdfQuest} onCancel={() => setPdfImport(null)} />}
+              </div>
 
               {tab === 'dashboard' && <AdminDashboardTab stats={stats} auditLogs={auditLogs} auditLoading={auditLoading} auditError={auditError} />}
               {tab === 'analyzer' && user && <AnalyzerStudio key={user.id} userId={user.id} />}
@@ -1272,8 +1286,8 @@ export const AdminPanel: React.FC = () => {
                         <div className="card mb-3">
                           <div className="card-header">
                             <div>
-                              <h3 className="card-title mb-1">Generate Quest from PDF</h3>
-                              <div className="text-muted" style={{ fontSize: '12px' }}>Import selectable lesson text and generate editable activities from its definitions, steps, and C++ examples. Scanned pages need OCR first. Maximum 10 MB and 80 pages.</div>
+                              <h3 className="card-title mb-1">Organize PDF into a Quest</h3>
+                              <div className="text-muted" style={{ fontSize: '12px' }}>Review and organize detected sections, then preview theory and mini-games before applying. Scanned pages need OCR first. Maximum 10 MB and 80 pages.</div>
                             </div>
                           </div>
                           <div className="card-body">
@@ -1283,14 +1297,14 @@ export const AdminPanel: React.FC = () => {
                               type="file"
                               className="form-control"
                               accept="application/pdf,.pdf"
-                              disabled={autoQuestLoading}
+                              disabled={autoQuestLoading || pdfImport !== null}
                               onChange={generateQuestFromPdf}
                             />
                             <div className="d-flex align-items-center gap-2 mt-2 flex-wrap">
                               <span className="text-muted" style={{ fontSize: '11px' }}>
                                 {autoQuestLoading
-                                  ? 'Reading PDF and generating editable quest content...'
-                                  : 'Generated content replaces the current draft, but keeps level, XP, sort order, and active status.'}
+                                  ? 'Reading PDF and detecting lesson sections...'
+                                  : 'Applying the reviewed preview replaces draft content and keeps level, XP, sort order, and active status.'}
                               </span>
                             </div>
                           </div>
@@ -1879,6 +1893,7 @@ export const AdminPanel: React.FC = () => {
                                   {QUEST_ACTIVITY_EDITORS.map(activity => <option key={activity.key} value={activity.key} disabled={!questForm[activity.key]}>{activity.label}</option>)}
                                 </select>
                               </label>}
+                              <SupabaseQuotaWarning id="quest-publish-quota" notice={questPublishingQuota} />
                               {replaceTarget ? (
                                 <button data-testid="quest-editor-save" className="btn btn-warning" disabled={questSaving || !questForm.title.trim()}
                                   onClick={() => {

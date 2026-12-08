@@ -1,5 +1,8 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { campaignLevelQuota } from '@/services/supabaseQuotaNotices'
 import { learningProgressQuery, learningProfileQuery } from '@/services/classrooms';
 import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
+import { ClassroomTeachingControls } from '@/components/ClassroomTeachingControls';
 // Quest access depends on the previous quest's first_completed_at, which survives retakes.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -276,6 +279,7 @@ export const CampaignInside: React.FC = () => {
   const user = useLearningProfile(accountUser);
   const { section } = useClassroom();
   const sectionId = section?.id ?? null;
+  const teachingPreview = section?.can_manage === true;
 
   const phase: Phase = isCampaignPhase(phaseParam)
     ? phaseParam
@@ -301,7 +305,7 @@ export const CampaignInside: React.FC = () => {
     setLevelInfo(defaultLevelInfoForPhase(phase));
     try {
       const levelNumber = levelForPhase(phase);
-      if (levelNumber > 1) {
+      if (levelNumber > 1 && !teachingPreview) {
         const previousPhase = phaseForLevel(levelNumber - 1);
         const { data: previousQuests, error: previousQuestError } = await supabase
           .from('quests')
@@ -330,7 +334,7 @@ export const CampaignInside: React.FC = () => {
         }
       }
 
-      const { data: ud, error: userError } = await learningProfileQuery(sectionId, 'totalxp')
+      const { data: ud, error: userError } = teachingPreview ? { data: { totalxp: 0 }, error: null } : await learningProfileQuery(sectionId, 'totalxp')
         .eq('id', user.id)
         .single();
       if (fetchId !== fetchIdRef.current) return;
@@ -386,7 +390,7 @@ export const CampaignInside: React.FC = () => {
       for (const quest of qList) requireXpAmount(quest.basexp, `XP Reward for quest ${quest.id}`);
 
       let mp: MissionProgress[] = [];
-      if (qList.length > 0) {
+      if (qList.length > 0 && !teachingPreview) {
         const { data: pData, error: pErr } = await learningProgressQuery(sectionId, 'id,userid,questid,status,attempts,hintsused,startedat,completedat,first_completed_at,updatedat,xp_gained,completed_activities')
           .eq('userid', user.id)
           .in('questid', qList.map(quest => quest.id));
@@ -397,7 +401,7 @@ export const CampaignInside: React.FC = () => {
       }
 
       const built = buildQuests(qList.filter(quest => quest.isactive), mp, levelXpCap);
-      setQuests(built.rows);
+      setQuests(teachingPreview ? built.rows.map(quest => ({ ...quest, uiStatus: 'active' as const })) : built.rows);
       setStats(built.stats);
       setHasNextLevel(nextQuests.length > 0);
     } catch (err) {
@@ -408,7 +412,7 @@ export const CampaignInside: React.FC = () => {
     } finally {
       if (fetchId === fetchIdRef.current) setLoading(false);
     }
-  }, [user?.id, sectionId, phase]);
+  }, [user?.id, sectionId, phase, teachingPreview]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -475,6 +479,8 @@ export const CampaignInside: React.FC = () => {
             <Link className="ci-header-link" to="/home" data-testid="level-exit-home">⌂ Home</Link>
           </div>
         </header>
+        <ClassroomTeachingControls />
+        <SupabaseQuotaWarning id="campaign-level-quota" notice={campaignLevelQuota} />
 
         <main className="ci-main">
           {error && (
@@ -543,7 +549,7 @@ export const CampaignInside: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <ProgressPanel      stats={stats} hasNextLevel={hasNextLevel} />
+              {!teachingPreview && <ProgressPanel stats={stats} hasNextLevel={hasNextLevel} />}
               <ActivityTypesPanel quests={quests} />
               <QuestMixPanel      quests={quests} totalXP={stats.xpTotal} />
 

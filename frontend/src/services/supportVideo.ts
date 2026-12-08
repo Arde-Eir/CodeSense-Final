@@ -1,184 +1,160 @@
-import { SUPPORT_VIDEO_PACKET_BYTES } from './supportProtocol'
+import { parseSupportMessage, type SupportMessage, type SupportSignal } from './supportProtocol'
+import { configureScreenShareSender } from './screenShareVideo'
 
-export const SUPPORT_VIDEO_MIME = 'video/webm;codecs=vp8'
-const MAX_QUEUED_BYTES = 1_000_000
-const MAX_IN_FLIGHT_PACKETS = 4
-const MAX_UPLOAD_QUEUE_MS = 2000
+export interface SupportVideoQuality {
+  width: number; height: number; framesPerSecond: number; roundTripMs: number | null; bufferMs: number | null
+}
+export interface SupportVideoPeer {
+  receiveSignal: (signal: SupportSignal) => Promise<void>
+  sendMessage: (message: SupportMessage) => void
+  readQuality: () => Promise<SupportVideoQuality>
+  close: () => void
+}
+interface PeerCallbacks {
+  onSignal: (signal: SupportSignal) => Promise<void>
+  onMessage: (message: SupportMessage) => void
+  onStream: (stream: MediaStream) => void
+  onConnected: (connected: boolean) => void
+  onError: (error: Error) => void
+}
+interface PeerConnection extends Omit<SupportVideoPeer, 'receiveSignal'> {
+  peer: RTCPeerConnection
+  attachChannel: (channel: RTCDataChannel) => void
+  receiveCandidate: (candidate: RTCIceCandidateInit) => Promise<void>
+  describeRemote: (description: RTCSessionDescriptionInit) => Promise<void>
+  sendSignal: (signal: SupportSignal) => Promise<void>
+}
 
 export const assertSupportVideoPlayback = (): void => {
-  if (typeof MediaSource === 'undefined' || !MediaSource.isTypeSupported(SUPPORT_VIDEO_MIME)) {
-    throw new Error('Live help video requires a desktop browser with WebM playback, such as current Chrome or Edge.')
-  }
+  if (typeof RTCPeerConnection === 'undefined') throw new Error('Live help requires a current browser with native WebRTC video playback.')
 }
 
 export const assertSupportVideoCapture = (): void => {
-  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported(SUPPORT_VIDEO_MIME)) {
-    throw new Error('Live help tab sharing requires a desktop browser with WebM recording, such as current Chrome or Edge.')
+  if (typeof RTCPeerConnection === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) {
+    throw new Error('Live help requires HTTPS and a desktop browser with WebRTC tab sharing, such as current Chrome or Edge.')
   }
 }
 
-/** Encodes continuous video in bounded packets; stops instead of accumulating lag. */
-export const startSupportVideo = (
-  stream: MediaStream,
-  sendPacket: (sequence: number, data: string) => Promise<void>,
-  onError: (error: Error) => void,
-): (() => void) => {
-  assertSupportVideoCapture()
-  const recorder = new MediaRecorder(stream, { mimeType: SUPPORT_VIDEO_MIME, videoBitsPerSecond: 1_000_000 })
-  let stopped = false
-  let sequence = 0
-  let queuedBytes = 0
-  let queue = Promise.resolve()
-  const inFlight = new Set<Promise<void>>()
-  const stop = (): void => {
-    stopped = true
-    recorder.ondataavailable = null
-    recorder.onerror = null
-    if (recorder.state !== 'inactive') recorder.stop()
-  }
-  const fail = (error: Error): void => { if (!stopped) { stop(); onError(error) } }
-  recorder.onerror = () => fail(new Error('The browser could not encode the shared tab. Stop sharing and start a new session.'))
-  recorder.ondataavailable = event => {
-    if (stopped || event.data.size === 0) return
-    const queuedAt = performance.now()
-    queuedBytes += event.data.size
-    if (queuedBytes > MAX_QUEUED_BYTES) {
-      fail(new Error('Live video upload cannot keep up. Check your connection and Supabase Realtime usage before trying again.'))
-      return
-    }
-    queue = queue.then(async () => {
-      try {
-        if (stopped) return
-        const bytes = new Uint8Array(await event.data.arrayBuffer())
-        for (let offset = 0; offset < bytes.length && !stopped; offset += SUPPORT_VIDEO_PACKET_BYTES) {
-          // WebSocket preserves send order. Keep a bounded window in flight so
-          // one acknowledgment round trip does not delay every 250 ms of video.
-          if (inFlight.size >= MAX_IN_FLIGHT_PACKETS) await Promise.race(inFlight)
-          if (stopped) return
-          if (performance.now() - queuedAt > MAX_UPLOAD_QUEUE_MS) {
-            throw new Error('Live video upload is more than 2 seconds behind. Check the learner’s upload connection and Supabase Realtime usage, then start a new session.')
-          }
-          const packet = bytes.subarray(offset, offset + SUPPORT_VIDEO_PACKET_BYTES)
-          const delivery = sendPacket(++sequence, btoa(String.fromCharCode(...packet)))
-            .catch((error: Error) => fail(error))
-            .finally(() => { inFlight.delete(delivery) })
-          inFlight.add(delivery)
-        }
-      } finally {
-        queuedBytes -= event.data.size
-      }
-    }).catch((error: Error) => fail(error))
-  }
-  recorder.start(250)
-  return stop
-}
-
-export interface SupportVideoPlayer {
-  append: (sequence: number, data: string) => void
-  close: () => void
-}
-
-/** Plays ordered WebM packets without saving a recording or retaining old video. */
-export const createSupportVideoPlayer = (
-  video: HTMLVideoElement,
-  onPlayback: (playing: boolean) => void,
-  onError: (error: Error) => void,
-): SupportVideoPlayer => {
-  assertSupportVideoPlayback()
-  const source = new MediaSource()
-  const url = URL.createObjectURL(source)
-  let buffer: SourceBuffer | null = null
+function openPeer(configuration: RTCConfiguration, callbacks: PeerCallbacks): PeerConnection {
+  const peer = new RTCPeerConnection(configuration)
+  const candidates: RTCIceCandidateInit[] = []
+  let channel: RTCDataChannel | null = null
   let closed = false
-  let sequence = 0
-  let queuedBytes = 0
-  let lastTrim = 0
-  const queue: Uint8Array<ArrayBuffer>[] = []
-  const playing = (): void => onPlayback(true)
-  const paused = (): void => onPlayback(false)
-
+  let sendingSignal = Promise.resolve()
+  const deadline = window.setTimeout(() => fail(new Error('Live help could not establish a direct video connection within 25 seconds. Check both connections; restricted networks may require the self-hosted TURN relay.')), 25000)
+  const connected = (): void => {
+    const ready = !closed && peer.connectionState === 'connected' && channel?.readyState === 'open'
+    if (ready) window.clearTimeout(deadline)
+    callbacks.onConnected(ready)
+  }
   const close = (): void => {
     if (closed) return
     closed = true
-    source.removeEventListener('sourceopen', open)
-    video.removeEventListener('playing', playing)
-    video.removeEventListener('pause', paused)
-    video.removeEventListener('error', mediaError)
-    buffer?.removeEventListener('updateend', pump)
-    buffer?.removeEventListener('error', mediaError)
-    queue.length = 0
-    video.pause()
-    video.removeAttribute('src')
-    video.load()
-    URL.revokeObjectURL(url)
-    onPlayback(false)
+    window.clearTimeout(deadline)
+    peer.onicecandidate = null; peer.ontrack = null; peer.onconnectionstatechange = null; peer.ondatachannel = null
+    if (channel) { channel.onmessage = null; channel.onopen = null; channel.onclose = null; channel.onerror = null; channel.close() }
+    peer.close()
+    callbacks.onConnected(false)
   }
-  const fail = (error: Error): void => { if (!closed) { close(); onError(error) } }
-  const mediaError = (): void => fail(new Error(`Live video decoding failed${video.error ? ` (code ${video.error.code}: ${video.error.message})` : ''}. Start a new help session.`))
-  const pump = (): void => {
-    if (closed || !buffer || buffer.updating) return
-    try {
-      if (video.currentTime > 6 && video.currentTime - lastTrim > 2) {
-        lastTrim = video.currentTime
-        buffer.remove(0, video.currentTime - 4)
-        return
-      }
-      const packet = queue.shift()
-      if (packet) {
-        queuedBytes -= packet.byteLength
-        buffer.appendBuffer(packet)
-      }
-      if (video.buffered.length > 0) {
-        const lastRange = video.buffered.length - 1
-        const start = video.buffered.start(lastRange)
-        const end = video.buffered.end(lastRange)
-        // A resumed still screen can leave a timestamp gap. Seek into the
-        // newest buffered range, never into the empty half-second before it.
-        if (end - video.currentTime > 1.5) video.currentTime = Math.max(start, end - 0.5)
-        if (video.paused) void video.play().catch((error: Error) => fail(error))
-      }
-    } catch (error) {
-      fail(error instanceof Error ? error : new Error(String(error)))
-    }
+  const fail = (error: Error): void => { if (!closed) { close(); callbacks.onError(error) } }
+  const sendSignal = async (signal: SupportSignal): Promise<void> => { if (!closed) await callbacks.onSignal(signal) }
+  peer.onicecandidate = event => {
+    if (!event.candidate || closed) return
+    const candidate = event.candidate.toJSON()
+    sendingSignal = sendingSignal.then(() => sendSignal({ kind: 'ice', candidate })).catch((error: Error) => fail(error))
   }
-  const open = (): void => {
-    try {
-      buffer = source.addSourceBuffer(SUPPORT_VIDEO_MIME)
-      buffer.addEventListener('updateend', pump)
-      buffer.addEventListener('error', mediaError)
-      pump()
-    } catch (error) {
-      fail(error instanceof Error ? error : new Error(String(error)))
-    }
+  peer.ontrack = event => callbacks.onStream(new MediaStream([event.track]))
+  peer.onconnectionstatechange = () => {
+    if (peer.connectionState === 'failed') fail(new Error('The live-help video connection failed. Check upload bandwidth and the self-hosted relay configuration.'))
+    else connected()
   }
-  source.addEventListener('sourceopen', open, { once: true })
-  video.addEventListener('playing', playing)
-  // A still tab or a short chunk boundary can exhaust future frames without
-  // disconnecting the session. Keep the last frame available for interaction.
-  video.addEventListener('pause', paused)
-  video.addEventListener('error', mediaError)
-  video.muted = true
-  video.src = url
-
-  return {
-    close,
-    append: (nextSequence, data): void => {
-      if (closed) throw new Error('The live video player is closed.')
-      // Broadcast acknowledgements may be lost; a retried packet is not appended twice.
-      if (nextSequence <= sequence) return
-      if (nextSequence !== sequence + 1) {
-        fail(new Error('A live video packet was missed. Start a new help session to restore the video.'))
-        return
-      }
+  const attachChannel = (nextChannel: RTCDataChannel): void => {
+    if (closed || channel) { nextChannel.close(); fail(new Error('Live help received an unexpected additional control connection.')); return }
+    channel = nextChannel
+    channel.onopen = connected
+    channel.onclose = () => fail(new Error('The live-help control connection closed. Start a new help session.'))
+    channel.onerror = () => fail(new Error('The browser could not deliver live-help control messages.'))
+    channel.onmessage = event => {
       try {
-        const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0))
-        queuedBytes += bytes.byteLength
-        if (queuedBytes > MAX_QUEUED_BYTES) throw new Error('Live video playback cannot keep up with the incoming stream.')
-        sequence = nextSequence
-        queue.push(bytes)
-        pump()
-      } catch (error) {
-        fail(error instanceof Error ? error : new Error(String(error)))
+        if (typeof event.data !== 'string' || event.data.length > 64000) throw new TypeError('Live help received an invalid control message.')
+        callbacks.onMessage(parseSupportMessage(JSON.parse(event.data)))
+      } catch (error) { fail(error instanceof Error ? error : new Error(String(error))) }
+    }
+  }
+  const receiveCandidate = async (candidate: RTCIceCandidateInit): Promise<void> => {
+    if (closed) return
+    if (!peer.remoteDescription) {
+      if (candidates.length >= 128) throw new RangeError('Live help received too many pending ICE candidates.')
+      candidates.push(candidate)
+    } else await peer.addIceCandidate(candidate)
+  }
+  const describeRemote = async (description: RTCSessionDescriptionInit): Promise<void> => {
+    await peer.setRemoteDescription(description)
+    for (const candidate of candidates.splice(0)) await peer.addIceCandidate(candidate)
+  }
+  const sendMessage = (message: SupportMessage): void => {
+    if (closed || channel?.readyState !== 'open') throw new Error('Live help is disconnected. Wait for the shared tab before sending actions or chat.')
+    if (channel.bufferedAmount > 64000) throw new Error('The live-help control connection is congested. Wait for the connection to catch up.')
+    channel.send(JSON.stringify(message))
+  }
+  const readQuality = async (): Promise<SupportVideoQuality> => {
+    const quality: SupportVideoQuality = { width: 0, height: 0, framesPerSecond: 0, roundTripMs: null, bufferMs: null }
+    const report = await peer.getStats()
+    report.forEach((entry: RTCInboundRtpStreamStats & RTCIceCandidatePairStats) => {
+      if (entry.type === 'inbound-rtp' && entry.kind === 'video') {
+        quality.width = entry.frameWidth ?? 0; quality.height = entry.frameHeight ?? 0; quality.framesPerSecond = entry.framesPerSecond ?? 0
+        if (typeof entry.jitterBufferDelay === 'number' && typeof entry.jitterBufferEmittedCount === 'number' && entry.jitterBufferEmittedCount > 0) quality.bufferMs = Math.round(entry.jitterBufferDelay * 1000 / entry.jitterBufferEmittedCount)
       }
+      if (entry.type === 'candidate-pair' && entry.state === 'succeeded' && entry.nominated && typeof entry.currentRoundTripTime === 'number') quality.roundTripMs = Math.round(entry.currentRoundTripTime * 1000)
+    })
+    return quality
+  }
+  return { peer, close, attachChannel, receiveCandidate, describeRemote, sendSignal, sendMessage, readQuality }
+}
+
+export function createSupportPublisherVideo(stream: MediaStream, configuration: RTCConfiguration, callbacks: PeerCallbacks): SupportVideoPeer & { start: () => Promise<void> } {
+  if (stream.getVideoTracks().length !== 1 || stream.getVideoTracks()[0].readyState !== 'live') throw new TypeError('Live help requires one active shared-tab video track.')
+  const connection = openPeer(configuration, callbacks)
+  const senders = stream.getVideoTracks().map(track => connection.peer.addTrack(track, stream))
+  connection.attachChannel(connection.peer.createDataChannel('live-help-controls', { ordered: true }))
+  return {
+    close: connection.close, sendMessage: connection.sendMessage, readQuality: connection.readQuality,
+    start: async () => {
+      await connection.peer.setLocalDescription(await connection.peer.createOffer())
+      for (const sender of senders) await configureScreenShareSender(sender)
+      const sdp = connection.peer.localDescription?.sdp
+      if (!sdp) throw new Error('The browser did not create the live-help video offer.')
+      await connection.sendSignal({ kind: 'offer', sdp })
+    },
+    receiveSignal: async signal => {
+      if (signal.kind === 'ice') await connection.receiveCandidate(signal.candidate)
+      else if (signal.kind === 'answer' && !connection.peer.remoteDescription) await connection.describeRemote({ type: 'answer', sdp: signal.sdp })
+      else if (signal.kind === 'offer') throw new TypeError('The learner received an unexpected video offer.')
+    },
+  }
+}
+
+export function createSupportViewerVideo(configuration: RTCConfiguration, callbacks: PeerCallbacks): SupportVideoPeer {
+  const connection = openPeer(configuration, callbacks)
+  connection.peer.ondatachannel = event => connection.attachChannel(event.channel)
+  let offer: string | null = null
+  let answer: string | null = null
+  return {
+    close: connection.close, sendMessage: connection.sendMessage, readQuality: connection.readQuality,
+    receiveSignal: async signal => {
+      if (signal.kind === 'ice') { await connection.receiveCandidate(signal.candidate); return }
+      if (signal.kind !== 'offer') throw new TypeError('The administrator received an unexpected video answer.')
+      if (offer !== null) {
+        if (offer !== signal.sdp) throw new Error('The live-help video offer changed unexpectedly. Start a new help session.')
+        if (answer !== null) await connection.sendSignal({ kind: 'answer', sdp: answer })
+        return
+      }
+      offer = signal.sdp
+      await connection.describeRemote({ type: 'offer', sdp: signal.sdp })
+      await connection.peer.setLocalDescription(await connection.peer.createAnswer())
+      answer = connection.peer.localDescription?.sdp ?? null
+      if (!answer) throw new Error('The browser did not create the live-help video answer.')
+      await connection.sendSignal({ kind: 'answer', sdp: answer })
     },
   }
 }

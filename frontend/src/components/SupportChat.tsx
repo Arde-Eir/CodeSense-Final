@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { chatQuota } from '@/services/supabaseQuotaNotices'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { SUPPORT_CHAT_MAX_LENGTH, type SupportChatMessage } from '@/services/supportProtocol'
 import './LiveSupport.css'
@@ -37,7 +39,7 @@ export const SupportChat = ({ id, peerName, userId, messages, disabled, onSend }
   }
 
   return <section className="support-chat" data-support-ui aria-label={`Chat with ${peerName}`} data-testid={id}>
-    <h3>Chat with {peerName}</h3>
+    <h3>Chat with {peerName} <SupabaseQuotaWarning id={`${id}-quota`} notice={chatQuota} /></h3>
     <div className="support-chat-log" ref={logRef} role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions" data-testid={`${id}-messages`}>
       {messages.length === 0 && <p className="support-muted">Send a message here to talk during live help.</p>}
       {messages.map(message => <div className="support-chat-message" data-sender={message.senderId === userId ? 'self' : 'peer'} key={message.id}>

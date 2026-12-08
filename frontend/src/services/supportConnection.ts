@@ -2,20 +2,24 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { SupportSession } from './liveSupport'
 import { parseSupportChatText, type SupportChatMessage, type SupportControl, type SupportMessage } from './supportProtocol'
 import { closeSupportChannel, openSupportChannel, sendSupportMessage } from './supportTransport'
-import { createSupportVideoPlayer, startSupportVideo, type SupportVideoPlayer } from './supportVideo'
+import { createSupportPublisherVideo, createSupportViewerVideo, type SupportVideoPeer, type SupportVideoQuality } from './supportVideo'
+import { readRtcConfiguration } from './rtcConfiguration'
 
 export interface SupportPublisher {
   close: () => Promise<void>
   sendChat: (text: string) => Promise<SupportChatMessage>
 }
-export interface SupportViewer extends SupportPublisher { sendControl: (command: SupportControl) => Promise<void> }
+export interface SupportViewer extends SupportPublisher {
+  sendControl: (command: SupportControl) => Promise<void>
+  readQuality: () => Promise<SupportVideoQuality>
+}
 type ConnectionSession = Pick<SupportSession, 'id' | 'adminId' | 'learnerId' | 'expiresAt'>
 
 const sendSupportChat = async (
-  channel: RealtimeChannel, senderId: string, streamId: string, text: string,
+  peer: SupportVideoPeer, senderId: string, streamId: string, text: string,
 ): Promise<SupportChatMessage> => {
   const message = { id: crypto.randomUUID(), senderId, text: parseSupportChatText(text) }
-  await sendSupportMessage(channel, { ...message, kind: 'chat', streamId })
+  peer.sendMessage({ ...message, kind: 'chat', streamId })
   return message
 }
 
@@ -27,18 +31,19 @@ export const connectSupportPublisher = async (
   onChat: (message: SupportChatMessage) => void,
   onError: (error: Error) => void,
 ): Promise<SupportPublisher> => {
+  const configuration = await readRtcConfiguration(`/api/live-support/${session.id}/ice`)
   let channel: RealtimeChannel | null = null
   let closed = false
   let viewerId = ''
   let streamId = ''
   let lastReady = Date.now()
   let lastControlSequence = 0
-  let stopVideo: (() => void) | null = null
+  let peer: SupportVideoPeer | null = null
   let timer: number | null = null
   const close = async (): Promise<void> => {
     if (closed) return
     closed = true
-    stopVideo?.()
+    peer?.close()
     if (timer !== null) window.clearInterval(timer)
     const current = channel
     channel = null
@@ -63,27 +68,35 @@ export const connectSupportPublisher = async (
         viewerId = message.viewerId
         streamId = crypto.randomUUID()
         lastControlSequence = 0
-        stopVideo?.()
+        peer?.close()
         const nextStreamId = streamId
         await sendSupportMessage(channel, { kind: 'started', senderId: session.learnerId, viewerId, streamId })
         if (closed || streamId !== nextStreamId) return
-        stopVideo = startSupportVideo(stream, async (sequence, data) => {
-          if (closed || streamId !== nextStreamId || !channel) return
-          await sendSupportMessage(channel, { kind: 'video', senderId: session.learnerId, streamId: nextStreamId, sequence, data })
-        }, fail)
+        const publisher = createSupportPublisherVideo(stream, configuration, {
+          onSignal: async signal => {
+            if (closed || streamId !== nextStreamId || !channel) return
+            await sendSupportMessage(channel, { ...signal, senderId: session.learnerId, streamId: nextStreamId })
+          },
+          onMessage: message => { void receive(message).catch(fail) },
+          onStream: () => fail(new Error('The administrator sent an unexpected media stream.')),
+          onConnected: () => {}, onError: fail,
+        })
+        peer = publisher
+        await publisher.start()
       } else {
         await sendSupportMessage(channel, { kind: 'heartbeat', senderId: session.learnerId, streamId })
       }
       return
     }
     if (message.streamId !== streamId) return
+    if (message.kind === 'answer' || message.kind === 'ice') { await peer?.receiveSignal(message); return }
     if (message.kind === 'chat') {
       if (Date.parse(session.expiresAt) <= Date.now()) throw new Error('The live-help session expired.')
       onChat(message)
       return
     }
     if (message.kind !== 'control') return
-    // Retrying a broadcast must never click a button or advance a dropdown twice.
+    // Repeated commands must never click a button or advance a dropdown twice.
     if (message.sequence <= lastControlSequence) return
     if (Date.now() - lastReady > 10_000 || Date.parse(session.expiresAt) <= Date.now()) {
       throw new Error('Live help control expired or the administrator disconnected.')
@@ -92,7 +105,7 @@ export const connectSupportPublisher = async (
     try {
       applyControl(message.command)
     } catch (error) {
-      await sendSupportMessage(channel, {
+      peer?.sendMessage({
         kind: 'control-error', senderId: session.learnerId, streamId,
         message: (error instanceof Error ? error.message : String(error)).slice(0, 300),
       })
@@ -107,10 +120,10 @@ export const connectSupportPublisher = async (
   return {
     close,
     sendChat: async text => {
-      if (closed || !channel || !streamId || Date.now() - lastReady > 10_000 || Date.parse(session.expiresAt) <= Date.now()) {
+      if (closed || !peer || !streamId || Date.now() - lastReady > 10_000 || Date.parse(session.expiresAt) <= Date.now()) {
         throw new Error('Chat is disconnected. Wait for the administrator to connect before sending a message.')
       }
-      return sendSupportChat(channel, session.learnerId, streamId, text)
+      return sendSupportChat(peer, session.learnerId, streamId, text)
     },
   }
 }
@@ -122,8 +135,9 @@ export const connectSupportViewer = async (
   onChat: (message: SupportChatMessage) => void,
   onError: (error: Error) => void,
 ): Promise<SupportViewer> => {
+  const configuration = await readRtcConfiguration(`/api/live-support/${session.id}/ice`)
   let channel: RealtimeChannel | null = null
-  let player: SupportVideoPlayer | null = null
+  let player: SupportVideoPeer | null = null
   let timer: number | null = null
   let closed = false
   let streamId = ''
@@ -131,12 +145,21 @@ export const connectSupportViewer = async (
   let lastMessage = Date.now()
   let sendingReady = false
   let hasPlayed = false
+  let peerConnected = false
+  const playing = (): void => { hasPlayed = true; onConnected(peerConnected) }
+  const paused = (): void => onConnected(false)
+  video.addEventListener('playing', playing)
+  video.addEventListener('pause', paused)
   const viewerId = crypto.randomUUID()
   const close = async (): Promise<void> => {
     if (closed) return
     closed = true
     if (timer !== null) window.clearInterval(timer)
     player?.close()
+    video.removeEventListener('playing', playing)
+    video.removeEventListener('pause', paused)
+    video.pause()
+    video.srcObject = null
     onConnected(false)
     const current = channel
     channel = null
@@ -147,7 +170,7 @@ export const connectSupportViewer = async (
     void close().catch(onError)
     onError(error)
   }
-  const receive = (message: SupportMessage): void => {
+  const receive = async (message: SupportMessage): Promise<void> => {
     if (closed || message.senderId !== session.learnerId || message.kind === 'ready') return
     if (message.kind === 'started') {
       if (message.viewerId !== viewerId) { fail(new Error('This help session is open in another administrator tab.')); return }
@@ -155,15 +178,26 @@ export const connectSupportViewer = async (
       player?.close()
       onConnected(false)
       streamId = message.streamId
-      player = createSupportVideoPlayer(video, value => { hasPlayed = value; onConnected(value) }, fail)
+      hasPlayed = false
+      video.srcObject = null
+      player = createSupportViewerVideo(configuration, {
+        onSignal: async signal => {
+          if (!closed && channel) await sendSupportMessage(channel, { ...signal, senderId: session.adminId, streamId })
+        },
+        onMessage: message => { void receive(message).catch(fail) },
+        onStream: stream => { video.srcObject = stream; void video.play().catch(fail) },
+        onConnected: value => { peerConnected = value; onConnected(value && hasPlayed && !video.paused) },
+        onError: fail,
+      })
     } else if (message.streamId !== streamId) return
     lastMessage = Date.now()
-    if (message.kind === 'video') player?.append(message.sequence, message.data)
+    if (message.kind === 'offer' || message.kind === 'ice') await player?.receiveSignal(message)
     if (message.kind === 'chat') onChat(message)
     if (message.kind === 'control-error') onError(new Error(`Learner tab rejected an action: ${message.message}`))
     if (message.kind === 'ended') { void close().catch(onError) }
   }
-  channel = await openSupportChannel(session.id, receive, fail)
+  try { channel = await openSupportChannel(session.id, message => { void receive(message).catch(fail) }, fail) }
+  catch (error) { await close(); throw error }
   if (closed) { await closeSupportChannel(channel); throw new Error('The administrator connection closed during setup.') }
   const sendReady = async (): Promise<void> => {
     if (closed || !channel || sendingReady) return
@@ -181,19 +215,22 @@ export const connectSupportViewer = async (
   return {
     close,
     sendChat: async text => {
-      if (closed || !channel || !streamId || Date.now() - lastMessage > 10_000 || Date.parse(session.expiresAt) <= Date.now()) {
+      if (closed || !player || !streamId || Date.now() - lastMessage > 10_000 || Date.parse(session.expiresAt) <= Date.now()) {
         throw new Error('Chat is disconnected. Wait for the learner to connect before sending a message.')
       }
-      return sendSupportChat(channel, session.adminId, streamId, text)
+      return sendSupportChat(player, session.adminId, streamId, text)
     },
     sendControl: async command => {
-      // Decoder buffering/seeking does not revoke a live session after its first
-      // frame. Liveness, expiry, pause and close still prevent disconnected control.
-      if (closed || !channel || !streamId || Date.now() - lastMessage > 5000 ||
+      // A live native stream, fresh session heartbeat and playing video are all required for control.
+      if (closed || !player || !peerConnected || !streamId || Date.now() - lastMessage > 5000 ||
         Date.parse(session.expiresAt) <= Date.now() || video.paused || !hasPlayed) {
         throw new Error('Live control is disconnected. Wait for a current video stream before sending actions.')
       }
-      await sendSupportMessage(channel, { kind: 'control', senderId: session.adminId, streamId, sequence: ++sequence, command })
+      player.sendMessage({ kind: 'control', senderId: session.adminId, streamId, sequence: ++sequence, command })
+    },
+    readQuality: async () => {
+      if (!player || closed) throw new Error('No active live-help video connection is available to measure.')
+      return player.readQuality()
     },
   }
 }

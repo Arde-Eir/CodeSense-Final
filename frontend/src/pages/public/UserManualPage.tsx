@@ -573,21 +573,31 @@ const SECTIONS: ManualSection[] = [
     id: 'classrooms',
     icon: '🏫',
     title: 'Sections and student records',
-    summary: 'Join a class, use separate progress, and preserve or delete managed sections.',
+    summary: 'Join a class, watch teaching lessons, revisit recordings and examples, and manage section records.',
     content: (
       <>
         <p>When classrooms are enabled, open the dashboard profile menu and choose <b>Sections &amp; records</b>. New section invitations have six letters and numbers and accept either uppercase or lowercase entry. Existing 32-character invitations remain valid. Enter the complete invitation shared by your professor. Each new section starts campaign progress, XP and analysis counts fresh. Records from earlier sections and personal practice remain separate.</p>
         <p>Choose <b>Open section</b> to use its learning environment. Its leaderboard contains students from that section. The profile menu shows the selected environment and offers <b>Switch to personal practice</b>, where the global leaderboard remains available.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Professor and administrator access</h4>
-        <p>A system administrator grants professor access to an existing player account under Sections &amp; student records. Choosing the Professional profile category does not grant this permission. Professors can create sections and manage their own students and records without global administrator privileges. Students can join sections and review permitted records; management controls are restricted to authorized accounts.</p>
+        <p>Professionals can press <b>Switch to Professor mode</b> in the dashboard profile menu or Sections &amp; student records, then press it again to return to Professional mode and personal practice. Stop and save any live lesson first. Owned sections and student records remain available when professor mode is enabled again. An administrator can also grant professor access to an existing player account. Professors manage their own sections without global administrator privileges. Students can join sections and review permitted records.</p>
         <DataTable headers={['ACTION', 'RESULT']} rows={[
           ['Create fresh section', 'Professor or administrator: enter a block name and academic term, then share its invitation code with the intended students. Sections use the shared lesson library.'],
           ['Preserve', 'Section manager: archive the section and retain its records and standings for viewing. New enrollment and activity saves stop. Archive and Preserve describe the same action.'],
-          ['Delete', 'Section manager: type the exact section name to confirm permanent removal of its enrollments, progress, XP, standings and saved analyses. This cannot be undone.'],
+          ['Delete', 'Section manager: delete recorded lessons first, then type the exact section name to confirm permanent removal of enrollments, progress, XP, standings and saved analyses. This cannot be undone.'],
           ['Review records', 'Open an earlier or preserved section to view its standings and permitted saved records. Professors can review their students; students can open their own saved section records.'],
           ['Manage XP & leaderboard', 'Authorized professors: set a student’s section XP, hide or show them in the section leaderboard, and record a reason. Level and rank update from XP. Recent adjustments are listed in the dialog. Personal records and other sections stay separate.'],
           ['Remove enrollment', 'Remove a student from the active section while preserving their saved section records. Removed students no longer appear in the student leaderboard. This does not delete their account.'],
         ]} />
+        <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Live lessons, recordings and examples</h4>
+        <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
+          <li><b>Professors:</b> open Sandbox or Campaign in the selected classroom, expand <b>Start live lesson &amp; recording</b>, enter a title and optionally include your microphone. Choose the screen or tab to teach from. Campaign teaching examples open theory only. Use <b>Demonstrate mini-games with sample content</b> to show the controls with unrelated food and picnic examples. Demonstrations do not earn XP or save student progress.</li>
+          <li>Successful Sandbox analyses during the lesson are saved as examples. In Campaign, choose <b>Save this Campaign example</b> to share the lesson material.</li>
+          <li><b>Students:</b> open <b>Teaching</b> or <b>Live lessons &amp; recordings</b>, then select a live lesson to watch the professor. Later, expand <b>Video replay</b> or <b>Saved teaching examples</b> to revisit the video, reopen code in Sandbox or open the Campaign activity.</li>
+          <li>Recording parts play in order after you start playback. The first saved part appears after about one minute or when the professor stops. Professors should use <b>Stop &amp; save recording</b> and keep the tab open until saving finishes.</li>
+          <li>The environment, recording controls, video players and examples can be minimized. Minimizing keeps a live connection or replay running; pause a replay first if you want it to stop. Examples are collapsed and paged ten at a time.</li>
+          <li>Capture targets Full HD at 30 fps. The professor's source, devices and connection determine the detail and smoothness students actually receive.</li>
+        </ul>
+        <p>For classroom managers, <b>Progress</b> shows learning insights and Campaign topics to review. Students see their own learning progress. Use <b>Home</b> to return to the dashboard.</p>
         <p>Separate sections organize learning records while sharing the same service capacity. They do not guarantee faster processing or unlimited simultaneous users. Preserve retains data in storage; Delete leaves student accounts, personal records and other sections separate.</p>
       </>
     ),
@@ -658,7 +668,7 @@ const SECTIONS: ManualSection[] = [
           headers={['TAB', 'DOES']}
           rows={[
             [<b>Dashboard</b>,     '4 KPI cards (Total / Not Banned / Banned / Admins) + last 10 audit entries.'],
-            [<b>Users</b>,         'Paged user list with server-side search + filter. Per-row actions: View Progress · Request Live Help · Ban/Unban · Make/Revoke Admin.'],
+            [<b>Users</b>,         'Paged user list with server-side search + filter. Per-row actions: Progress Snapshot · Live Preview & Help · Ban/Unban · Make/Revoke Admin.'],
             [<b>Admin Notifications</b>, 'One board for password-recovery and administrator-access requests. Pending counts refresh every minute and when the admin returns to the tab. Review history remains visible. Admin-access approval grants that permission; password-recovery approval produces a private reset link after identity verification.'],
             [<b>Audit Logs</b>,   'The latest 100 admin audit entries, with admin name, target, details, and timestamp.'],
             [<b>Maintenance</b>,  'Block non-admin use site-wide while keeping admin sign-in available, and edit the message.'],
@@ -670,10 +680,13 @@ const SECTIONS: ManualSection[] = [
         <p>Analyzer Studio changes parser grammar within the installed analysis engine’s supported scope. Grammar edits alone do not add OOP, template analysis or new semantic capabilities. Those require development and validation. Campaign lessons and activities are edited separately in Quest Builder; publishing grammar does not generate teaching content.</p>
         <h4 style={{ color: '#e6edf3', fontSize: 14, marginTop: 16, marginBottom: 6 }}>Progress preview and live help</h4>
         <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
-          <li><b>View Progress</b> opens a read-only profile and learning-progress snapshot; it never swaps your login identity.</li>
-          <li><b>Request Live Help</b> sends a request to the learner. They must approve sharing the CodeSense browser tab.</li>
+          <li><b>Progress Snapshot</b> opens a read-only profile and learning-progress snapshot; it never swaps your login identity and does not show a live screen.</li>
+          <li><b>Live Preview &amp; Help</b> sends a request to the learner. They choose <b>Share this tab</b>, select the CodeSense browser tab and confirm approval before sharing starts.</li>
           <li>Once approved, the admin sees the learner's real tab and can point, click, scroll, and replace the focused text field. The learner sees the cursor and can stop at any time.</li>
-          <li>Passwords, secret codes, file inputs, and external links are not remotely controlled. Live help requires provisioned support tables, RPCs, private Realtime policies, and the support build setting.</li>
+          <li>Video, cursor actions and chat use a direct encrypted WebRTC connection. Capture targets Full HD at 30 fps, preserving the tab's aspect ratio. A smaller source or a limited connection can reduce received quality; zero latency is not guaranteed.</li>
+          <li>The quality line reports received resolution, frame rate, network round trip and average video buffer. Network round trip is not the complete screen-to-screen delay. <b>View size</b> and <b>Fullscreen</b> enlarge the viewer without increasing captured detail.</li>
+          <li>Use the chat to talk during help. Hiding chat preserves the conversation and connection. Choose <b>End session</b>, or let the learner choose <b>Stop sharing and control</b>, to finish. Live help is not saved as a video recording.</li>
+          <li>Passwords, secret codes, file inputs, and external links are not remotely controlled. Live help requires the support database setup and updated frontend and backend. Both participants should refresh after an update; use current desktop Chrome or Edge. Ask the deployment maintainer to check network connectivity if a session cannot connect.</li>
         </ul>
         <Callout color="#f85149" icon="🔐" title="Schema health:">
           If a table or column is missing in your Supabase DB, a red banner at
@@ -860,10 +873,12 @@ const SECTIONS: ManualSection[] = [
             [<b>Generated C++ missing a branch</b>,                          'Your decision\'s outgoing edges aren\'t labelled. Double-click each edge and type "true" or "false".'],
             [<b>Ban succeeds but nothing happens</b>,                        'Supabase RLS silently denied the UPDATE. Admin Panel now catches this — see §🔒 Security for the required policies.'],
             [<b>Bell always shows 0 unread</b>,                              'No announcements table, or RLS blocks reads. The Admin Panel shows a red schema-issues banner when this happens.'],
-            [<b>Impersonation banner covers header</b>,                      'Already handled — body gets 40 px top padding while active. If yours doesn\'t, hard-refresh to reload App.tsx.'],
+            [<b>Progress Snapshot does not show a live screen</b>,           'It is a read-only progress view. Use Live Preview & Help and wait for the learner to approve sharing their CodeSense tab.'],
+            [<b>Live help looks blurry or delayed</b>,                       'Check the received resolution and frame rate. Share a larger CodeSense tab, close other heavy apps or uploads, and check both connections. Enlarging the viewer cannot restore missing capture detail.'],
+            [<b>Live help fails to connect after an update</b>,              'Refresh both administrator and learner pages and start a new approved session. The maintainer must deploy both the frontend and backend; restricted networks may need relay configuration.'],
             [<b>Avatar upload fails silently</b>,                            'File &gt; 2 MB or Supabase Storage bucket Avatars missing / misconfigured.'],
             [<b>"invalid login credentials" on a known account</b>,          'Either the password changed, or the account is banned (a formal suspension modal appears instead of this message).'],
-            [<b>My rank isn\'t changing on leaderboard</b>,                   'Realtime subscription requires the Supabase Realtime extension + RLS allowing SELECT on users. Refresh forces a re-read.'],
+            [<b>My rank isn\'t changing on leaderboard</b>,                   'Check that you are using the intended classroom or personal practice, then refresh the standings. Ask an administrator to check access if refresh fails.'],
           ]}
         />
       </>
@@ -907,7 +922,7 @@ export const UserManualPage: React.FC = () => {
       background: 'linear-gradient(135deg, #0d1117 0%, #1a1f2e 100%)',
       color: 'white', fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
     }}>
-      <header className="um-header" style={{
+      <header data-testid="manual-page" className="um-header" style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         padding: '16px 32px', background: 'rgba(22,27,34,0.95)',
         borderBottom: '1px solid #21262d', position: 'sticky', top: 0, zIndex: 10,

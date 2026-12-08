@@ -1,7 +1,11 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { standingsQuota } from '@/services/supabaseQuotaNotices'
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
 import { useClassroom } from '@/components/ClassroomState'
+import { ClassroomProfessor } from '@/components/ClassroomProfessor'
+import { ClassroomPageLayout } from '@/components/ClassroomPageLayout'
 import { readSectionStandings, removeClassroomStudent, type SectionStandings as Standings, type SectionStudent } from '@/services/classrooms'
 import { SectionStudentRecords } from './SectionStudentRecords'
 import { AdjustSectionStudentDialog } from './AdjustSectionStudentDialog'
@@ -41,8 +45,9 @@ export function SectionStandings(): ReactElement {
 
   if (!section) return <section className="classroom-card"><h2>Choose your section</h2><p>Section standings are visible only to enrolled students and the responsible professor.</p><Link to="/classrooms">Open sections</Link></section>
   return <section data-testid="section-standings" aria-busy={loading}>
-    <div className="classroom-toolbar"><div><h2>{section.name} standings</h2><p>{section.term} · {section.archived_at ? 'Archived — records are read-only' : 'Section XP starts fresh for this enrollment'}</p></div>
+    <div className="classroom-toolbar"><div><h2>{section.name} standings <SupabaseQuotaWarning id="section-standings-quota" notice={standingsQuota} /></h2><p>{section.term} · {section.archived_at ? 'Archived — records are read-only' : 'Section XP starts fresh for this enrollment'}</p></div>
       <button type="button" data-testid="section-refresh" disabled={loading} onClick={() => setRefresh(value => value + 1)}>Refresh standings</button></div>
+    <ClassroomProfessor section={section} />
     <form onSubmit={event => { event.preventDefault(); setPage(0); setAppliedSearch(search.trim()) }}>
       <label htmlFor="section-student-search">Find a student in this section</label>
       <input id="section-student-search" data-testid="section-student-search" maxLength={80} value={search} onChange={event => setSearch(event.target.value)} />
@@ -59,7 +64,7 @@ export function SectionStandings(): ReactElement {
         </td></tr>)}</tbody>
       </table></div>
       {!loading && data.rows.length === 0 && <p>No students match this section search.</p>}
-      <div><button type="button" data-testid="section-previous" disabled={loading || page === 0} onClick={() => setPage(value => value - 1)}>Previous</button>
+      <div className="classroom-pagination"><button type="button" data-testid="section-previous" disabled={loading || page === 0} onClick={() => setPage(value => value - 1)}>Previous</button>
         <span>Page {page + 1}</span><button type="button" data-testid="section-next" disabled={loading || (page + 1) * 20 >= data.total} onClick={() => setPage(value => value + 1)}>Next</button></div>
     </>}
     {student && <SectionStudentRecords key={student.id} sectionId={section.id} studentId={student.id} studentName={student.playername} onClose={() => setStudent(null)} />}
@@ -68,5 +73,7 @@ export function SectionStandings(): ReactElement {
 }
 
 export function ClassroomLeaderboardPage(): ReactElement {
-  return <main className="classroom-page"><div className="classroom-content"><Link to="/home">← Home</Link><h1>Section leaderboard</h1><SectionStandings /></div></main>
+  return <ClassroomPageLayout title="Classroom leaderboard" description="Section rankings and learning activity for your selected classroom.">
+    <div className="classroom-card"><SectionStandings /></div>
+  </ClassroomPageLayout>
 }

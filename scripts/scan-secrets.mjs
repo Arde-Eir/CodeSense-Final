@@ -33,6 +33,8 @@ const TEXT_EXTENSIONS = new Set([
   '.jsx',
   '.md',
   '.mjs',
+  '.sql',
+  '.toml',
   '.ts',
   '.tsx',
   '.txt',

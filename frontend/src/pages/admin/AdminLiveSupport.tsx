@@ -1,9 +1,12 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { supportQuota } from '@/services/supabaseQuotaNotices'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { endSupportSession, getSupportSession, recordSupportClick, recordSupportSelection, recordSupportText, type SupportSession } from '@/services/liveSupport'
 import { connectSupportViewer, type SupportViewer } from '@/services/supportConnection'
 import { appendSupportChatMessage, type SupportChatMessage, type SupportControl } from '@/services/supportProtocol'
 import { SupportChat } from '@/components/SupportChat'
 import { SupportVideoView } from '@/components/SupportVideoView'
+import type { SupportVideoQuality } from '@/services/supportVideo'
 import '@/components/LiveSupport.css'
 
 interface Props {
@@ -17,6 +20,7 @@ export const AdminLiveSupport: React.FC<Props> = ({ session: initialSession, lea
   const [error, setError] = useState<string | null>(null)
   const [textValue, setTextValue] = useState('')
   const [connected, setConnected] = useState(false)
+  const [quality, setQuality] = useState<SupportVideoQuality | null>(null)
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<SupportChatMessage[]>([])
   const [chatVisible, setChatVisible] = useState(true)
@@ -69,6 +73,26 @@ export const AdminLiveSupport: React.FC<Props> = ({ session: initialSession, lea
       if (connection) void connection.close().catch(console.error)
     }
   }, [session.status, session.id, session.adminId, session.learnerId, session.expiresAt])
+
+  useEffect(() => {
+    if (!connected) return
+    let disposed = false
+    let measuring = false
+    const measure = async (): Promise<void> => {
+      const connection = connectionRef.current
+      if (!connection || measuring) return
+      measuring = true
+      try {
+        const current = await connection.readQuality()
+        if (!disposed) setQuality(current)
+      } catch (caught) {
+        if (!disposed) setError(`Could not measure live-help quality: ${caught instanceof Error ? caught.message : String(caught)}`)
+      } finally { measuring = false }
+    }
+    void measure()
+    const timer = window.setInterval(() => { void measure() }, 2000)
+    return () => { disposed = true; window.clearInterval(timer) }
+  }, [connected])
 
   const sendControl = useCallback(async (control: SupportControl): Promise<void> => {
     const queuedAt = Date.now()
@@ -141,7 +165,7 @@ export const AdminLiveSupport: React.FC<Props> = ({ session: initialSession, lea
 
   return <div ref={dialogRef} className="support-workspace" data-testid="admin-live-help" role="dialog" aria-modal="true" aria-label={`Live help for ${learnerName}`}>
     <header className="support-header">
-      <div><h2>Live help: {learnerName}</h2>
+      <div><h2>Live help: {learnerName} <SupabaseQuotaWarning id="admin-live-help-quota" notice={supportQuota} /></h2>
         <p>{session.status === 'requested' ? 'Waiting for the learner to approve tab sharing and control…' : session.status === 'active' ? connected ? 'Connected to the learner’s real tab.' : 'Connecting to the learner’s tab…' : `Session ${session.status}.`}</p></div>
       <div className="support-header-actions">
         <button type="button" data-testid="support-toggle-chat" aria-expanded={chatVisible} onClick={() => setChatVisible(value => !value)}>{chatVisible ? 'Hide chat' : `Show chat (${messages.length})`}</button>
@@ -155,6 +179,11 @@ export const AdminLiveSupport: React.FC<Props> = ({ session: initialSession, lea
       {chatVisible && <SupportChat id="admin-support-chat" peerName={learnerName} userId={session.adminId} messages={messages}
         disabled={session.status !== 'active' || busy} onSend={sendChat} />}
     </div>
+    <p className="support-muted" role="status" data-testid="support-video-quality">
+      {connected && quality && quality.width > 0
+        ? `${quality.width}×${quality.height} · ${Math.round(quality.framesPerSecond)} fps received${quality.roundTripMs === null ? '' : ` · ${quality.roundTripMs} ms network round trip`}${quality.bufferMs === null ? '' : ` · ${quality.bufferMs} ms average video buffer`}`
+        : 'Full HD target · 30 fps · Waiting for live video measurements.'}
+    </p>
     <details className="support-field-controls" data-testid="support-field-controls">
       <summary>Edit a field on the learner’s page</summary>
       <div className="support-field-controls-content">

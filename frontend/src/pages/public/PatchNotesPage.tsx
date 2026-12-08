@@ -77,7 +77,7 @@ export const PatchNotesPage: React.FC = () => {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#080c11', color: '#e6edf3', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div data-testid="patch-notes-page" style={{ minHeight: '100vh', background: '#080c11', color: '#e6edf3', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <style>{`
         @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
       `}</style>

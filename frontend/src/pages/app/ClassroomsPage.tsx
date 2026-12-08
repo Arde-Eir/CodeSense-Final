@@ -1,7 +1,12 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { classroomQuota } from '@/services/supabaseQuotaNotices'
 import { useEffect, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
 import { useClassroom } from '@/components/ClassroomState'
+import { ClassroomProfessor } from '@/components/ClassroomProfessor'
+import { ClassroomTeachingControls } from '@/components/ClassroomTeachingControls'
+import { ProfessorModeToggle } from '@/components/ProfessorModeToggle'
 import { archiveClassroom, createClassroom, deleteClassroom, grantClassroomProfessor, joinClassroom, listClassrooms, revokeClassroomProfessor, type ClassroomSummary } from '@/services/classrooms'
 import { DeleteSectionDialog } from './DeleteSectionDialog'
 import { SectionStandings } from './SectionStandings'
@@ -32,7 +37,7 @@ export default function ClassroomsPage(): ReactElement {
       .catch(caught => { if (!cancelled) setError(caught instanceof Error ? caught.message : String(caught)) })
       .finally(() => { if (!cancelled) setBusy(false) })
     return () => { cancelled = true }
-  }, [enabled, page, refresh])
+  }, [enabled, isProfessor, page, refresh])
 
   async function perform(operation: () => Promise<void>): Promise<void> {
     setBusy(true); setError(null); setMessage(null)
@@ -55,8 +60,9 @@ export default function ClassroomsPage(): ReactElement {
 
   if (!enabled) return <main className="classroom-page"><h1>Classrooms are not enabled</h1><p>The deployment requires the classroom database setup before section workspaces can be enabled.</p><Link to="/home">Home</Link></main>
   return <main className="classroom-page" data-testid="classrooms-page"><div className="classroom-content">
-    <Link to="/home">← Home</Link><h1>Sections &amp; student records</h1>
+    <Link to="/home">← Home</Link><h1>Sections &amp; student records <SupabaseQuotaWarning id="classrooms-quota" notice={classroomQuota} /></h1>
     <p>Each section has its own enrollment, campaign progress, XP, analyses and leaderboard. Preserved sections are archived: their records remain available, and they cannot accept new work.</p>
+    <ProfessorModeToggle />
     {error && <p role="alert" className="classroom-error">{error}</p>}{message && <p role="status">{message}</p>}
     <div className="classroom-grid">
       <form className="classroom-card" onSubmit={event => { event.preventDefault(); void perform(async () => { const id = await joinClassroom(code); await selectSection(id) }) }}>
@@ -76,6 +82,7 @@ export default function ClassroomsPage(): ReactElement {
     </div>
     <section className="classroom-card"><div className="classroom-toolbar"><h2>Your sections</h2><button type="button" data-testid="classroom-refresh" disabled={busy} onClick={() => setRefresh(value => value + 1)}>Refresh sections</button></div>
       <div className="classroom-grid">{rows.map(row => <article key={row.id} className="classroom-card"><h3>{row.name}</h3><p>{row.term} · {row.students} students · {row.archived_at ? 'Preserved (read-only)' : 'Open'}</p>
+        <ClassroomProfessor section={row} />
         <button type="button" data-testid={`classroom-select-${row.id}`} disabled={busy} onClick={() => void perform(async () => { await selectSection(row.id) })}>Open section</button>
         {row.can_manage && <>
           <button type="button" data-testid={`classroom-preserve-${row.id}`} disabled={busy || row.archived_at !== null} onClick={() => {
@@ -89,13 +96,16 @@ export default function ClassroomsPage(): ReactElement {
         </>}
       </article>)}</div>
       {!busy && rows.length === 0 && <p>No sections yet. Join using an invitation code{isProfessor ? ' or create a section' : ''}.</p>}
-      <button type="button" data-testid="classroom-previous" disabled={busy || page === 0} onClick={() => setPage(value => value - 1)}>Previous sections</button><span>Page {page + 1}</span>
-      <button type="button" data-testid="classroom-next" disabled={busy || (page + 1) * 20 >= total} onClick={() => setPage(value => value + 1)}>Next sections</button>
+      <div className="classroom-pagination">
+        <button type="button" data-testid="classroom-previous" disabled={busy || page === 0} onClick={() => setPage(value => value - 1)}>Previous sections</button><span>Page {page + 1}</span>
+        <button type="button" data-testid="classroom-next" disabled={busy || (page + 1) * 20 >= total} onClick={() => setPage(value => value + 1)}>Next sections</button>
+      </div>
     </section>
     {section && <div className="classroom-card" style={{ marginTop: 20 }}>
+      <ClassroomTeachingControls />
       {section.enrolled && <button type="button" data-testid="classroom-own-records" onClick={() => setOwnRecords(value => !value)}>My saved section records</button>}
       {ownRecords && section.enrolled && user && <SectionStudentRecords sectionId={section.id} studentId={user.id} studentName={user.playerName} onClose={() => setOwnRecords(false)} />}
-      {section.can_manage && !section.archived_at && <><p>Share this invitation code with this section only:</p><code data-testid="classroom-join-code">{section.join_code?.toUpperCase()}</code></>}
+      {section.can_manage && !section.archived_at && <div className="classroom-invitation"><div><span className="classroom-eyebrow">Section invitation</span><p>Share this code with your students to join this classroom.</p></div><code data-testid="classroom-join-code">{section.join_code?.toUpperCase()}</code></div>}
       <SectionStandings key={section.id} />
     </div>}
     {deleteTarget && <DeleteSectionDialog key={deleteTarget.id} section={deleteTarget} onDelete={removeSection} onClose={() => setDeleteTarget(null)} />}

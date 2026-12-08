@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { adminAccessRequestQuota } from '@/services/supabaseQuotaNotices'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { approveAdminAccessRequest, listAdminAccessRequests, rejectAdminAccessRequest, type AdminAccessRequest } from '@/services/adminAccessRequests'
 import '@/components/AdminAccessRequests.css'
@@ -52,7 +54,7 @@ export function AdminAccessRequests({ onReviewed }: { onReviewed: () => void }):
     return () => { cancelled = true }
   }, [page, refresh])
   function refreshRequests(): void { setLoading(true); setError(null); setRefresh(value => value + 1) }
-  return <section className="card" data-testid="admin-access-requests"><div className="card-header"><h3 className="card-title">Administrator-access requests</h3>
+  return <section className="card" data-testid="admin-access-requests"><div className="card-header"><h3 className="card-title">Administrator-access requests <SupabaseQuotaWarning id="admin-access-queue-quota" notice={adminAccessRequestQuota} /></h3>
     <button type="button" className="btn btn-sm ms-auto" data-testid="admin-access-list-refresh" disabled={loading} onClick={refreshRequests}>Refresh requests</button>
   </div><div className="card-body">
     <p>Pending requests appear first. Only an existing administrator can approve or reject a request.</p>

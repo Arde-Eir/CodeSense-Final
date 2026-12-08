@@ -8,6 +8,8 @@ import registrationCaptchaRoutes from './routes/registrationCaptcha';
 import playerLoginRoutes from './routes/playerLogin';
 import passwordRecoveryRoutes from './routes/passwordRecovery';
 import analyzerStudioRoutes from './routes/analyzerStudio';
+import classroomTeachingRoutes from './routes/classroomTeaching';
+import liveSupportRoutes from './routes/liveSupport';
 import { authenticateAnalysisRequest } from './routes/analysisIdentity';
 
 const app = express();
@@ -114,6 +116,8 @@ app.use(cors({
     credentials: true
 }));
 
+app.use('/api/classroom-teaching', (_req: Request, res: Response, next: NextFunction) => { res.setHeader('Cache-Control', 'no-store'); next(); }, authenticateAnalysisRequest);
+app.use('/api/live-support', (_req: Request, res: Response, next: NextFunction) => { res.setHeader('Cache-Control', 'no-store'); next(); }, authenticateAnalysisRequest);
 app.use('/api/analyze', authenticateAnalysisRequest);
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();
@@ -146,7 +150,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
         return;
     }
 
-    if (req.path === '/analyze' && isRateLimited(analyzeRateBuckets, key, now, RATE_LIMIT_MAX_ANALYZE_REQUESTS)) {
+    if (/^\/analyze\/?$/i.test(req.path) && isRateLimited(analyzeRateBuckets, key, now, RATE_LIMIT_MAX_ANALYZE_REQUESTS)) {
         res.setHeader('Retry-After', String(Math.ceil(RATE_LIMIT_WINDOW_MS / 1000)));
         res.status(429).json({
             success: false,
@@ -177,6 +181,8 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
 // Enable parsing of JSON bodies (1 MB max to guard against oversized payloads)
 app.use('/api', registrationCaptchaRoutes);
 app.use('/api', playerLoginRoutes);
+app.use('/api', classroomTeachingRoutes);
+app.use('/api', liveSupportRoutes);
 app.use('/api', passwordRecoveryRoutes);
 app.use(bodyParser.json({ limit: '1mb' }));
 app.use('/api', analyzerStudioRoutes);
@@ -222,7 +228,9 @@ app.use((req: Request, res: Response) => {
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     const httpError = err as HttpError;
-    const message = httpError?.message ?? 'Unexpected backend error';
+    const message = httpError?.type === 'entity.parse.failed'
+        ? 'Invalid JSON request body. Correct its syntax and submit again.'
+        : httpError?.message ?? 'Unexpected backend error';
     const statusCode = getErrorStatusCode(httpError);
     console.error('Backend error', {
         message,

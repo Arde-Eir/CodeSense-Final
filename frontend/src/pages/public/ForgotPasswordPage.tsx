@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { recoveryRequestQuota } from '@/services/supabaseQuotaNotices'
 import { useRef, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { requestAdminPasswordRecovery } from '@/services/adminPasswordRecovery'
@@ -14,6 +16,7 @@ export default function ForgotPasswordPage(): ReactElement {
   return <main className="recovery-page"><section className="recovery-card">
     <Link to="/login">← Back to sign in</Link><h1>Forgot your secret code?</h1>
     <p>Enter your player name and registered email to request help from an administrator. No reset email will be sent.</p>
+    <SupabaseQuotaWarning id="recovery-request-quota" notice={recoveryRequestQuota} />
     <form data-testid="forgot-password-form" onSubmit={event => {
       event.preventDefault()
       if (submitting.current) return

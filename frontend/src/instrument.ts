@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/react'
+import { redactTelemetryRequest } from '@/services/telemetryPrivacy'
 
 const dsn: string | undefined = import.meta.env.VITE_SENTRY_DSN
 
@@ -16,6 +17,7 @@ if (dsn) {
     environment: import.meta.env.MODE,
     // Console output and editor interactions may contain learner code.
     maxBreadcrumbs: 0,
+    beforeSend: redactTelemetryRequest,
     dataCollection: {
       userInfo: false,
       cookies: false,

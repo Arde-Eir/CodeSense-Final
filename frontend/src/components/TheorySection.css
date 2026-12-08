@@ -6,6 +6,16 @@
   overflow-wrap: anywhere;
 }
 
+.classroom-teaching-reading {
+  box-sizing: border-box;
+  width: min(100%, 1120px);
+  padding: 28px 0 48px;
+}
+
+.classroom-teaching-reading .theory-prose + .theory-prose { margin-top: 16px; }
+.classroom-teaching-reading > section { min-width: 0; scroll-margin-top: 24px; }
+.classroom-page .classroom-teaching-reading pre { max-height: none; }
+
 .lesson-reading-header {
   margin-bottom: 30px;
   padding: 24px 26px;

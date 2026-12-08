@@ -11,6 +11,9 @@ const newId = '10000000-0000-0000-0000-000000000005';
 const prepareSql = await readFile(new URL('./fixtures/sql/202610220001_prepare_private_profiles.sql', import.meta.url), 'utf8');
 const restrictSql = await readFile(new URL('./fixtures/sql/202610220002_restrict_private_profiles.sql', import.meta.url), 'utf8');
 const adminAccessSql = await readFile(new URL('../backend/database/admin_access_requests.sql', import.meta.url), 'utf8');
+const updateSecuritySql = await readFile(new URL('../backend/database/profile_update_security.sql', import.meta.url), 'utf8');
+const learningSecuritySql = await readFile(new URL('../backend/database/learning_data_access_security.sql', import.meta.url), 'utf8');
+const contentSecuritySql = await readFile(new URL('../backend/database/content_access_security.sql', import.meta.url), 'utf8');
 
 /** Execute the migrations against PostgreSQL with Supabase's JWT role model. */
 async function createDatabase() {
@@ -70,6 +73,8 @@ async function createDatabase() {
   `);
   await database.exec(prepareSql);
   await database.exec(restrictSql);
+  await database.exec(updateSecuritySql);
+  await database.exec(updateSecuritySql);
   return database;
 }
 
@@ -135,6 +140,102 @@ test('profile creation cannot assign administrator or ban fields, while ordinary
   } finally {
     await database.close();
   }
+});
+
+test('direct profile updates cannot undo a ban, change account ownership or rewrite the registered email', async () => {
+  const database = await createDatabase();
+  try {
+    for (const [field, value] of [['is_banned', true], ['ban_reason', 'forged'], ['banned_at', '2026-01-01T00:00:00Z'], ['isactive', false], ['email', 'other-address@example.invalid']]) {
+      await assert.rejects(queryAs(database, 'authenticated', learnerId,
+        `update public.users set ${field}=$1 where id=$2`, [value, learnerId]), { code: '42501' });
+    }
+    await queryAs(database, 'authenticated', adminId, 'update public.users set is_banned=true where id=$1', [learnerId]);
+    await assert.rejects(queryAs(database, 'authenticated', learnerId,
+      'update public.users set is_banned=false where id=$1', [learnerId]), { code: '42501' });
+    await queryAs(database, 'authenticated', adminId, 'update public.users set is_banned=false where id=$1', [learnerId]);
+    await queryAs(database, 'authenticated', learnerId,
+      'update public.users set playername=$1 where id=$2', ['Updated learner', learnerId]);
+    await assert.rejects(queryAs(database, 'authenticated', learnerId,
+      'update public.users set id=$1 where id=$2', [newId, learnerId]), { code: '42501' });
+  } finally { await database.close(); }
+});
+
+test('learning records remain private despite broad legacy policies and client roles cannot truncate tables', async () => {
+  const database = await createDatabase();
+  try {
+    for (const table of ['reports', 'mission_progress', 'activity_log']) {
+      await database.exec(`
+        create table public.${table}(id uuid primary key,userid uuid not null,sourcecode text);
+        alter table public.${table} enable row level security;
+        grant all on public.${table} to anon,authenticated;
+        create policy owner_access on public.${table} for all to authenticated using(userid=auth.uid()) with check(userid=auth.uid());
+        create policy legacy_broad_read on public.${table} for select to authenticated using(true);
+        insert into public.${table} values('${learnerId}','${learnerId}','Learner private code'),('${otherId}','${otherId}','Other private code');
+      `);
+    }
+    await database.exec(learningSecuritySql);
+    await database.exec(learningSecuritySql);
+    for (const table of ['reports', 'mission_progress', 'activity_log']) {
+      await assert.rejects(queryAs(database, 'anon', '', `select * from public.${table}`, []), { code: '42501' });
+      const own = await queryAs(database, 'authenticated', learnerId, `select userid from public.${table}`, []);
+      assert.deepEqual(own.rows, [{ userid: learnerId }]);
+      assert.equal((await queryAs(database, 'authenticated', adminId, `select userid from public.${table}`, [])).rows.length, 2);
+      assert.equal((await queryAs(database, 'authenticated', bannedAdminId, `select userid from public.${table}`, [])).rows.length, 0);
+      await assert.rejects(queryAs(database, 'authenticated', learnerId, `truncate public.${table}`, []), { code: '42501' });
+      await assert.rejects(queryAs(database, 'anon', '', `truncate public.${table}`, []), { code: '42501' });
+      await assert.rejects(queryAs(database, 'authenticated', learnerId, `insert into public.${table} values($1,$2,'forged')`, [newId,otherId]), { code: '42501' });
+      await queryAs(database, 'authenticated', learnerId, `update public.${table} set sourcecode='Updated own code' where userid=$1`, [learnerId]);
+      assert.equal((await database.query(`select count(*)::integer as count from public.${table}`)).rows[0].count, 2);
+    }
+  } finally { await database.close(); }
+});
+
+test('internal settings stay private and content writes require an active administrator despite legacy policies', async () => {
+  const database = await createDatabase();
+  try {
+    for (const table of ['announcements', 'quests', 'level_info', 'patch_notes', 'system_settings']) {
+      await database.exec(`
+        create table public.${table}(key text primary key,value jsonb);
+        alter table public.${table} enable row level security;
+        grant all on public.${table} to anon,authenticated;
+        create policy legacy_read_all on public.${table} for select to public using(true);
+        create policy legacy_admin_write on public.${table} for all to public
+          using(exists(select 1 from public.users where id=auth.uid() and is_admin));
+      `);
+    }
+    await database.exec(`
+      create view public.classroom_student_profiles with(security_invoker=true) as select id,totalxp from public.users;
+      grant all on public.classroom_student_profiles to authenticated;
+      insert into public.system_settings values
+        ('maintenance_mode','false'),('maintenance_message','"Maintenance notice"'),
+        ('campaign_level_xp_cap:beginner','510'),('campaign_level_xp_cap:level_4','700'),
+        ('classroom_teaching_storage_budget_bytes','1000000000'),('internal_configuration','"Private setting"');
+    `);
+    await database.exec(contentSecuritySql);
+    await database.exec(contentSecuritySql);
+    const publicKeys = ['campaign_level_xp_cap:beginner', 'campaign_level_xp_cap:level_4', 'maintenance_message', 'maintenance_mode'];
+    for (const [role, actor] of [['anon', ''], ['authenticated', learnerId], ['authenticated', bannedAdminId]]) {
+      const settings = await queryAs(database, role, actor, 'select key from public.system_settings order by key', []);
+      assert.deepEqual(settings.rows.map(row => row.key), publicKeys);
+    }
+    assert.equal((await queryAs(database, 'authenticated', adminId, 'select key from public.system_settings', [])).rows.length, 6);
+    for (const table of ['announcements', 'quests', 'level_info', 'patch_notes', 'system_settings']) {
+      await assert.rejects(queryAs(database, 'anon', '', `insert into public.${table} values('forged','true')`, []), { code: '42501' });
+      for (const actor of [learnerId, bannedAdminId]) {
+        await assert.rejects(queryAs(database, 'authenticated', actor, `insert into public.${table} values('forged','true')`, []), { code: '42501' });
+      }
+      await queryAs(database, 'authenticated', adminId, `insert into public.${table} values('admin_content','true')`, []);
+      await queryAs(database, 'authenticated', bannedAdminId, `update public.${table} set value='false' where key='admin_content'`, []);
+      await queryAs(database, 'authenticated', bannedAdminId, `delete from public.${table} where key='admin_content'`, []);
+      assert.equal((await database.query(`select value from public.${table} where key='admin_content'`)).rows[0].value, true);
+      await queryAs(database, 'authenticated', adminId, `update public.${table} set value='false' where key='admin_content'`, []);
+      assert.equal((await database.query(`select value from public.${table} where key='admin_content'`)).rows[0].value, false);
+      await assert.rejects(queryAs(database, 'authenticated', adminId, `truncate public.${table}`, []), { code: '42501' });
+    }
+    await assert.rejects(queryAs(database, 'authenticated', learnerId,
+      'update public.classroom_student_profiles set totalxp=9000 where id=$1', [learnerId]), { code: '42501' });
+    assert.equal((await queryAs(database, 'authenticated', learnerId, 'select id from public.classroom_student_profiles', [])).rows.length, 1);
+  } finally { await database.close(); }
 });
 
 test('Professional access requests require an existing administrator decision and preserve private, idempotent review records', async () => {

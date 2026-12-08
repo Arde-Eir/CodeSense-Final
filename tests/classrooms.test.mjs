@@ -7,6 +7,7 @@ const schema = await readFile(new URL('../backend/database/classrooms.sql', impo
 const sectionActions = await readFile(new URL('../backend/database/classroom_section_actions.sql', import.meta.url), 'utf8');
 const studentControls = await readFile(new URL('../backend/database/classroom_student_controls.sql', import.meta.url), 'utf8');
 const joinCodes = await readFile(new URL('../backend/database/classroom_join_codes.sql', import.meta.url), 'utf8');
+const identity = await readFile(new URL('../backend/database/classroom_identity.sql', import.meta.url), 'utf8');
 const admin = '10000000-0000-0000-0000-000000000001';
 const profA = '10000000-0000-0000-0000-000000000002';
 const profB = '10000000-0000-0000-0000-000000000003';
@@ -35,8 +36,9 @@ test('professor sections isolate progress, preserve archived standings and restr
       create role anon; create role authenticated; create schema auth;
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
       grant usage on schema auth to authenticated;
-      create table public.users(id uuid primary key, playername text unique, is_admin boolean, is_banned boolean default false);
+      create table public.users(id uuid primary key, playername text unique, email text, is_admin boolean, is_banned boolean default false);
       insert into public.users(id,playername,is_admin) values ('${admin}','Admin',true),('${profA}','Professor A',false),('${profB}','Professor B',false),('${learner}','Learner',false),('${other}','Other',false);
+      update public.users set email = 'professor-a@example.com' where id = '${profA}';
       create table public.quests(id uuid primary key, title text, phase text, mode text, isactive boolean, basexp integer, sortorder integer, question_type text,
         game_items jsonb, drop_zones jsonb, code_fill_items jsonb, ordering_items jsonb, mc_questions jsonb);
       insert into public.quests(id,title,phase,mode,isactive,basexp,sortorder,question_type,mc_questions)
@@ -49,6 +51,8 @@ test('professor sections isolate progress, preserve archived standings and restr
     await db.exec(sectionActions);
     await db.exec(studentControls);
     await db.exec(studentControls);
+    await db.exec(identity);
+    await db.exec(identity);
     await assert.rejects(asUser(db, learner, 'select public.grant_classroom_professor($1)', ['Learner']), /Only system administrators/);
     await assert.rejects(asUser(db, learner, 'select public.create_classroom_section($1,$2,$3)', ['Unauthorized','Term',sectionA]), /Professor access/);
     for (const name of ['Professor A', 'Professor B']) await asUser(db, admin, 'select public.grant_classroom_professor($1)', [name]);
@@ -60,6 +64,11 @@ test('professor sections isolate progress, preserve archived standings and restr
     await asUser(db, profB, 'select public.create_classroom_section($1,$2,$3)', ['IT 1-B','Semester 2',sectionB]);
     const workspace = (await asUser(db, profA, 'select public.classroom_workspace($1) as value', [sectionA])).rows[0].value;
     const codeA = workspace.section.join_code;
+    assert.equal(workspace.section.professor_name, 'Professor A');
+    assert.equal(workspace.section.professor_email, 'professor-a@example.com');
+    assert.equal(workspace.section.enrolled, false);
+    await assert.rejects(asUser(db, profA, 'select public.classroom_log_analysis($1,$2,$3,$4,$5)', [sectionA, report, 'int main() {}', 1, {}]), /Active enrollment/);
+    assert.equal((await asUser(db, profA, 'select * from public.classroom_reports where section_id=$1', [sectionA])).rows.length, 0);
     const codeB = (await asUser(db, profB, 'select public.classroom_workspace($1) as value', [sectionB])).rows[0].value.section.join_code;
     assert.equal(codeA, legacyCode);
     assert.match(codeA, /^[a-f0-9]{32}$/);
@@ -70,6 +79,18 @@ test('professor sections isolate progress, preserve archived standings and restr
       await assert.rejects(asUser(db, learner, 'select public.join_classroom_section($1)', [invalidCode]), /complete section invitation code/);
     }
     await asUser(db, learner, 'select public.join_classroom_section($1)', [` ${codeA.toUpperCase()} `]);
+    const studentWorkspace = (await asUser(db, learner, 'select public.classroom_workspace($1) as value', [sectionA])).rows[0].value.section;
+    assert.equal(studentWorkspace.professor_name, 'Professor A');
+    assert.equal(studentWorkspace.professor_email, 'professor-a@example.com');
+    assert.equal(studentWorkspace.join_code, null);
+    const studentSections = (await asUser(db, learner, 'select public.list_classroom_sections(0) as value', [])).rows[0].value.rows;
+    assert.equal(studentSections.length, 1);
+    assert.equal(studentSections[0].professor_name, 'Professor A');
+    assert.equal(studentSections[0].professor_email, 'professor-a@example.com');
+    const professorSections = (await asUser(db, profB, 'select public.list_classroom_sections(0) as value', [])).rows[0].value.rows;
+    assert.equal(professorSections.length, 1);
+    assert.equal(professorSections[0].professor_name, 'Professor B');
+    assert.equal(professorSections[0].professor_email, null);
     await asUser(db, other, 'select public.join_classroom_section($1)', [` ${codeB.toUpperCase()} `]);
     await asUser(db, other, 'select public.join_classroom_section($1)', [codeB]);
     await assert.rejects(asUser(db, profB, 'select public.classroom_standings($1,0,$2)', [sectionA, '']), /cannot view/);
@@ -160,6 +181,8 @@ test('professor sections isolate progress, preserve archived standings and restr
     await db.exec('set role anon');
     await assert.rejects(db.query('select * from public.classroom_reports'), /permission denied/);
     await assert.rejects(db.query('select public.classroom_standings($1,0,$2)', [sectionA, '']), /permission denied/);
+    await assert.rejects(db.query('select public.classroom_workspace($1)', [sectionA]), /permission denied/);
+    await assert.rejects(db.query('select public.list_classroom_sections(0)'), /permission denied/);
     await assert.rejects(db.query('select public.delete_classroom_section($1,$2,$3)', [sectionA, 'IT 1-A', deleteRequest]), /permission denied/);
   } finally { await db.close(); }
 });

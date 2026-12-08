@@ -1,4 +1,4 @@
-import { defaultQF, type QuestFormState } from './adminPanelModel'
+import { defaultQF, type QFormTheory, type QuestFormState } from './adminPanelModel'
 import { MAX_PDF_TEXT_LENGTH } from './pdfText'
 import { extractCodeExcerpts } from './questCodeSource'
 import { codeExercises, codePractice } from './questCodePractice'
@@ -18,8 +18,8 @@ const excerpt = (text: string, max: number): string => {
   return value.length <= max ? value : `${value.slice(0, max).replace(/\s+\S*$/, '')}…`
 }
 
-/** Scale practice to distinct source content, with topic coverage and bounded game lengths. */
-export function generateQuestDraftFromText(text: string, fileName: string): GeneratedQuestDraft {
+/** Detect the initial outline independently so teachers can repair it before generation. */
+export function dissectQuestText(text: string, fileName: string): { title: string; sections: QFormTheory[] } {
   const source = text.replace(/\r\n?/g, '\n').replaceAll(String.fromCharCode(0), '').trim()
   if (source.length < 120) throw new Error('The PDF contains too little readable lesson text. Upload a text-based lesson PDF.')
   if (source.length > MAX_PDF_TEXT_LENGTH) throw new Error('The lesson exceeds 120,000 text characters. Split it into smaller lessons; no content has been imported.')
@@ -28,6 +28,24 @@ export function generateQuestDraftFromText(text: string, fileName: string): Gene
   const title = (titleLine ?? fileName.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ')).replace(/^#+\s*/, '').trim()
   const lessonSource = titleLine ? source.replace(titleLine, '') : source
   const sections = buildQuestTheory(lessonSource, extractCodeExcerpts(lessonSource))
+  return { title, sections }
+}
+
+export function generateQuestDraftFromText(text: string, fileName: string): GeneratedQuestDraft {
+  const { title, sections } = dissectQuestText(text, fileName)
+  return generateQuestDraftFromSections(title, sections)
+}
+
+/** Use the reviewed sections directly, preserving manual boundaries and reading order. */
+export function generateQuestDraftFromSections(title: string, sections: QFormTheory[]): GeneratedQuestDraft {
+  if (!title.trim()) throw new Error('Enter a quest title before previewing.')
+  if (!sections.length) throw new Error('Include at least one section before previewing.')
+  if (sections.some(section => !section.heading.trim() || !(section.body.trim() || section.code.trim()))) {
+    throw new Error('Every included section needs a heading and lesson content. Edit or exclude empty sections.')
+  }
+  if (sections.reduce((length, section) => length + section.heading.length + section.body.length + section.code.length, 0) > MAX_PDF_TEXT_LENGTH) {
+    throw new Error('The organized lesson exceeds 120,000 characters. Exclude sections or split the lesson before previewing.')
+  }
   const concepts = extractLessonConcepts(sections)
   const terms = distinctConcepts(concepts)
   const exercises = codeExercises(sections)

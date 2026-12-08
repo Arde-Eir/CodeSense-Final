@@ -74,6 +74,7 @@ export const CampaignPage: React.FC = () => {
   const user = useLearningProfile(accountUser);
   const { section } = useClassroom();
   const sectionId = section?.id ?? null;
+  const teachingPreview = section?.can_manage === true;
 
   const [visible,   setVisible]   = useState(false);
   const [progress,  setProgress]  = useState<Record<string, PhaseProgress>>(emptyProgress);
@@ -186,7 +187,7 @@ export const CampaignPage: React.FC = () => {
         }
 
         const allIds = quests.map(q => q.id);
-        const { data: mp, error: progressQueryError } = allIds.length
+        const { data: mp, error: progressQueryError } = allIds.length && !teachingPreview
           ? await learningProgressQuery(sectionId, 'questid, first_completed_at')
               .eq('userid', user.id)
               .in('questid', allIds)
@@ -217,17 +218,18 @@ export const CampaignPage: React.FC = () => {
 
     fetchProgress();
     return () => { cancelled = true; };
-  }, [user?.id, sectionId]);
+  }, [user?.id, sectionId, teachingPreview]);
 
   const isLevelComplete = useCallback((phase: Phase): boolean => {
     const p = progress[phase] ?? { total: 0, finished: 0 };
     return progressLoaded && p.total > 0 && p.finished >= p.total;
   }, [progress, progressLoaded]);
   const isLevelUnlocked = useCallback((id: number): boolean => {
+    if (teachingPreview) return true;
     if (id === 1) return true;
     const previous = dynamicLevels.find(level => level.id === id - 1);
     return previous ? isLevelComplete(previous.phase) : false;
-  }, [dynamicLevels, isLevelComplete]);
+  }, [dynamicLevels, isLevelComplete, teachingPreview]);
 
   const nextLevelId: number | null = useMemo(() => {
     for (const lvl of dynamicLevels) {

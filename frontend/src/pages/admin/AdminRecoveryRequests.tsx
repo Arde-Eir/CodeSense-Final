@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { recoveryRequestQuota } from '@/services/supabaseQuotaNotices'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { issueAdminRecoveryLink, listPasswordRecoveryRequests, rejectAdminPasswordRecovery, type RecoveryRequest } from '@/services/adminPasswordRecovery'
 import '@/components/AdminAccessRequests.css'
@@ -65,7 +67,7 @@ export function AdminRecoveryRequests({ onReviewed }: { onReviewed: () => void }
     return () => { cancelled = true }
   }, [page, refresh])
   function reload(): void { setLoading(true); setError(null); setRefresh(value => value + 1) }
-  return <section className="card" data-testid="admin-recovery-requests"><div className="card-header"><h3 className="card-title">Password-recovery requests</h3>
+  return <section className="card" data-testid="admin-recovery-requests"><div className="card-header"><h3 className="card-title">Password-recovery requests <SupabaseQuotaWarning id="admin-recovery-queue-quota" notice={recoveryRequestQuota} /></h3>
     <button type="button" className="btn btn-sm ms-auto" data-testid="recovery-list-refresh" disabled={loading} onClick={reload}>Refresh recovery requests</button>
   </div><div className="card-body"><p>Review identity before granting recovery. Approved means an administrator authorized link generation; the user must still choose their own password.</p>
     {loading && <p role="status">Loading recovery requests…</p>}{error && <p role="alert">{error}</p>}

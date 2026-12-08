@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import React, { act } from 'react'
 import { MemoryRouter, Link, Route, Routes } from 'react-router-dom'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/viteTestServer.mjs'
 
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/home', pretendToBeVisual: true })
 const browserErrors = []

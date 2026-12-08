@@ -5,6 +5,14 @@
 [build.environment]
   VITE_CLASSROOMS_ENABLED = "true"
 
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

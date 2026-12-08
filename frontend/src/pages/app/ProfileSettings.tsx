@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { profileQuota } from '@/services/supabaseQuotaNotices'
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/components/AuthContext'
@@ -605,6 +607,7 @@ export const ProfileSettings: React.FC = () => {
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ color: '#8b949e', fontSize: '13px', fontWeight: '500' }}>Profile Settings</span>
+          <SupabaseQuotaWarning id="profile-uploads-quota" notice={profileQuota} />
           {saveMsg && <span style={{ color: saveMsg.ok ? '#4caf50' : '#f85149', fontSize: '12px', fontWeight: '600', animation: 'profileFadeUp 0.3s ease' }}>{saveMsg.ok ? '✓' : '⚠'} {saveMsg.text}</span>}
         </div>
         <div className="ps-header-actions" style={{ display: 'flex', gap: '8px' }}>

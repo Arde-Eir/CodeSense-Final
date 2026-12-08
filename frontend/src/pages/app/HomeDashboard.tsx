@@ -1,6 +1,11 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { leaderboardQuota, standingsQuota, dashboardProgressQuota } from '@/services/supabaseQuotaNotices'
 import { readSectionStandings } from '@/services/classrooms';
 import { learningProgressQuery, learningReportsQuery, learningProfileQuery } from '@/services/classrooms';
 import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
+import { ClassroomEnvironment } from '@/components/ClassroomEnvironment';
+import { ProfessorModeToggle } from '@/components/ProfessorModeToggle';
+import { ClassroomTeachingControls } from '@/components/ClassroomTeachingControls';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
@@ -735,6 +740,7 @@ export const HomeDashboard: React.FC = () => {
                     <div style={{ color: '#8b949e', fontSize: '11px' }}>{currentLevelName}</div>
                   </div>
                 </div>
+                <ProfessorModeToggle />
                 {[
                   ...(!isGuest && user !== null ? [{
                     id: 'classroom-open', icon: '🎓', tint: '#58a6ff', label: 'Sections & records',
@@ -804,6 +810,8 @@ export const HomeDashboard: React.FC = () => {
           </div>
         </div>
       </header>
+      <ClassroomEnvironment />
+      <div className="classroom-home-teaching"><ClassroomTeachingControls /></div>
 
       {maintenanceMode && (
         <div style={{ width: '95%', maxWidth: '1280px', marginBottom: '0' }}>
@@ -957,7 +965,7 @@ export const HomeDashboard: React.FC = () => {
           `}</style>
           <div style={sidebarCardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ ...sidebarTitleStyle, marginBottom: 0 }}><span>🏆</span> LEADERBOARD</h3>
+              <h3 style={{ ...sidebarTitleStyle, marginBottom: 0 }}><span>🏆</span> LEADERBOARD <SupabaseQuotaWarning id="dashboard-leaderboard-quota" notice={sectionId === null ? leaderboardQuota : standingsQuota} /></h3>
               {!isGuest && myRank && (
                 <span style={{
                   background: myRank <= 3 ? 'rgba(255,193,7,0.15)' : 'rgba(100,181,246,0.15)',
@@ -1092,7 +1100,7 @@ export const HomeDashboard: React.FC = () => {
           `}</style>
           <div style={sidebarCardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ ...sidebarTitleStyle, marginBottom: 0 }}><span>📊</span> PROGRESS</h3>
+              <h3 style={{ ...sidebarTitleStyle, marginBottom: 0 }}><span>📊</span> PROGRESS {!isGuest && <SupabaseQuotaWarning id="dashboard-progress-quota" notice={dashboardProgressQuota} />}</h3>
               {!isGuest && !statsLoading && (
                 <span style={{
                   fontSize: 10, fontWeight: 800, letterSpacing: 0.6,
@@ -1207,6 +1215,6 @@ export const HomeDashboard: React.FC = () => {
 };
 
 const sidebarCardStyle: React.CSSProperties = { background: 'rgba(22,27,34,0.9)', border: '1px solid #30363d', borderRadius: '16px', padding: '24px' };
-const sidebarTitleStyle: React.CSSProperties = { color: 'white', fontSize: '16px', fontWeight: '600', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' };
+const sidebarTitleStyle: React.CSSProperties = { color: 'white', fontSize: '16px', fontWeight: '600', marginBottom: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' };
 const guestPlaceholderStyle: React.CSSProperties = { textAlign: 'center', padding: '20px', color: '#8b949e' };
 const signupBtnStyle: React.CSSProperties = { background: '#4caf50', color: 'white', border: 'none', borderRadius: '8px', padding: '10px 24px', fontWeight: '600', cursor: 'pointer', marginTop: '10px' };

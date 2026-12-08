@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { signupQuota } from '@/services/supabaseQuotaNotices'
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/AuthContext';
@@ -558,6 +560,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
               </div>
             )}
 
+            <SupabaseQuotaWarning id="signup-quota" notice={signupQuota} />
             <button id="signup-submit" type="submit" disabled={isLoading} aria-busy={isLoading} style={{
               width: '100%', padding: '13px',
               background: isLoading ? '#21262d' : 'linear-gradient(135deg, #238636 0%, #2ea043 100%)',

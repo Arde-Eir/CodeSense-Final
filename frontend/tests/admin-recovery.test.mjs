@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createHttpServer } from 'node:http'
 import { PGlite } from '@electric-sql/pglite'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/viteTestServer.mjs'
 
 const learner = '10000000-0000-0000-0000-000000000001'
 const admin = '10000000-0000-0000-0000-000000000002'

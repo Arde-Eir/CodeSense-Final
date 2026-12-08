@@ -1,5 +1,9 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { campaignQuota } from '@/services/supabaseQuotaNotices'
 import { completeSectionQuest, resetSectionQuest, learningProgressQuery } from '@/services/classrooms';
 import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
+import { useClassroomTeaching } from '@/components/ClassroomTeachingState';
+import { ClassroomTeachingControls } from '@/components/ClassroomTeachingControls';
 // Campaign RPCs own progress and XP updates; first_completed_at keeps later quests unlocked during retakes.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -285,6 +289,9 @@ export const LessonActivity: React.FC = () => {
   const user = useLearningProfile(accountUser);
   const { section, refreshSection } = useClassroom();
   const sectionId = section?.id ?? null;
+  const teachingPreview = section?.can_manage === true;
+  const teaching = useClassroomTeaching();
+  const [teachingError, setTeachingError] = useState<string | null>(null);
   const shouldStartFreshRetake = searchParams.get('retake') === '1';
 
   const [quest,       setQuest]       = useState<Quest | null>(null);
@@ -353,7 +360,7 @@ export const LessonActivity: React.FC = () => {
   const closeMobilePanel = useCallback((): void => setMobilePanelOpen(false), []);
 
   const doFetch = useCallback(async () => {
-    if (!user?.id || !questId || sectionId !== null) return;
+    if (!user?.id || !questId) return;
     const loadEpoch = ++loadEpochRef.current;
     completionPendingRef.current = false;
     setSavingProgress(false);
@@ -413,7 +420,7 @@ export const LessonActivity: React.FC = () => {
       let previousQuest: Pick<Quest, 'id' | 'title'> | null = activeQuests[questIndex - 1] ?? null;
 
       const phaseIds = phaseQuests.map(row => row.id);
-      const { data: phaseProgress, error: phaseProgressError } = await withTimeout(
+      const { data: phaseProgress, error: phaseProgressError } = teachingPreview ? { data: [], error: null } : await withTimeout(
         learningProgressQuery(sectionId, 'questid,hintsused,status,xp_gained,completed_activities,first_completed_at')
           .eq('userid', user.id)
           .in('questid', phaseIds)
@@ -422,12 +429,12 @@ export const LessonActivity: React.FC = () => {
       if (phaseProgressError) throw new Error(`Could not load Campaign progress: ${phaseProgressError.message}`);
       if (!phaseProgress) throw new Error('The Campaign progress query returned no data.');
       const progressByQuest = new Map(phaseProgress.map(row => [row.questid, row]));
-      if (activeQuests.slice(0, questIndex).some(row => !progressByQuest.get(row.id)?.first_completed_at)) {
+      if (!teachingPreview && activeQuests.slice(0, questIndex).some(row => !progressByQuest.get(row.id)?.first_completed_at)) {
         throw new Error('Finish the earlier quests in this level before opening this lesson.');
       }
 
       const level = levelForPhase(quest.phase);
-      if (level > 1) {
+      if (level > 1 && !teachingPreview) {
         const previousPhase = phaseForLevel(level - 1);
         const { data: previousQuests, error: previousError } = await withTimeout(
           supabase
@@ -523,7 +530,7 @@ export const LessonActivity: React.FC = () => {
     } finally {
       if (loadEpoch === loadEpochRef.current) setLoading(false);
     }
-  }, [user?.id, sectionId, questId, shouldStartFreshRetake, setSearchParams, syncCompletedActivities]);
+  }, [user?.id, sectionId, questId, shouldStartFreshRetake, setSearchParams, syncCompletedActivities, teachingPreview]);
 
   useEffect(() => { doFetch(); }, [doFetch]);
 
@@ -596,7 +603,7 @@ export const LessonActivity: React.FC = () => {
   const isRepeatTab = everCompletedRef.current.includes(activeTab);
 
   const levelRemaining = Math.max(0, levelXpCapRef.current - levelXpEarnedRef.current);
-  const displayXP = isCompleted
+  const displayXP = teachingPreview ? 0 : isCompleted
     ? earnedXP
     : isRepeatTab
       ? computeActivityXP({
@@ -656,6 +663,13 @@ export const LessonActivity: React.FC = () => {
   const saveActivityCompletion = useCallback(async (activity: ActivityTab, score: number, total: number) => {
     if (!user?.id || !quest) return;
     if (total < 1 || score !== total || completionPendingRef.current) return;
+    if (teachingPreview) {
+      const finished = [...new Set([...completedActivitiesRef.current, activity])];
+      syncCompletedActivities(finished);
+      if (availableTabs.every(tab => finished.includes(tab))) setIsCompleted(true);
+      setEarnedXP(0);
+      return;
+    }
     if (completedActivitiesRef.current.includes(activity)) {
       setFailedCompletion(null);
       setFetchError(null);
@@ -762,7 +776,7 @@ export const LessonActivity: React.FC = () => {
         setSavingProgress(false);
       }
     }
-  }, [user?.id, sectionId, refreshSection, quest, availableTabs, isCompleted, levelRemaining, syncCompletedActivities]);
+  }, [user?.id, sectionId, refreshSection, quest, availableTabs, isCompleted, levelRemaining, syncCompletedActivities, teachingPreview]);
 
   const handleComplete = useCallback((score: number, total: number) => {
     void saveActivityCompletion(activeTab, score, total);
@@ -779,6 +793,11 @@ export const LessonActivity: React.FC = () => {
 
   const handleRetake = useCallback(async () => {
     if (!user?.id || !quest) return;
+    if (teachingPreview) {
+      syncCompletedActivities([]); setIsCompleted(false); setEarnedXP(0); setHintsUsed(0);
+      hintsUsedRef.current = 0; setResetSignal(value => value + 1); setAppPhase('tutorial');
+      return;
+    }
     setFetchError(null);
     try {
       const { error: resetErr } = sectionId !== null ? { error: await resetSectionQuest(sectionId, quest.id).then(() => null) } : await supabase.rpc('reset_quest_for_retake', {
@@ -816,7 +835,7 @@ export const LessonActivity: React.FC = () => {
     if (tabs.length > 0) setActiveTab(tabs[0]);
     setAppPhase('tutorial');
     // Refetching would replace the retained retake history with the cleared activity list.
-  }, [user?.id, sectionId, quest, syncCompletedActivities]);
+  }, [user?.id, sectionId, quest, syncCompletedActivities, teachingPreview]);
 
   const handleReset = () => {
     setFailedCompletion(null);
@@ -868,6 +887,7 @@ export const LessonActivity: React.FC = () => {
           <span className="la-quest-title" style={{ fontSize: 13, fontWeight: 700, color: '#e6edf3', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 480 }}>{quest.title}</span>
         </div>
         <div className="la-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <SupabaseQuotaWarning id="campaign-activity-quota" notice={campaignQuota} />
           {appPhase === 'game' && !isCompleted && availableTabs.length > 0 && (
             <button type="button" className="la-theory-btn" aria-label="Read lesson theory" onClick={handleGoBack} style={{ background: 'transparent', border: '1px solid #30363d', color: '#8b949e', padding: '5px 12px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontFamily: "'JetBrains Mono',monospace" }}>
               📖 <span className="la-btn-label">Theory</span>
@@ -892,6 +912,12 @@ export const LessonActivity: React.FC = () => {
           )}
         </div>
       </header>
+      <ClassroomTeachingControls />
+      {teachingPreview && <div className="classroom-campaign-demonstration" data-testid="campaign-teaching-preview">
+        <strong>Campaign teaching workspace · No student XP or progress is changed.</strong>
+        {teaching?.lesson && <button type="button" data-testid="teaching-save-campaign" onClick={() => { void teaching.saveQuest(quest.id, quest.title).then(() => setTeachingError(null)).catch(caught => setTeachingError(caught instanceof Error ? caught.message : String(caught))) }}>Save this Campaign example</button>}
+        {teachingError && <p role="alert" className="classroom-error">{teachingError}</p>}
+      </div>}
 
       {fetchError && (
         <div role="alert" style={{ padding: '10px 24px', background: 'rgba(248,81,73,0.12)', borderBottom: '1px solid rgba(248,81,73,0.35)', color: '#ffaba8', fontSize: 12 }}>
@@ -1059,6 +1085,7 @@ const ANIM_CSS = `
     .la-header { position: sticky; top: 0; height: auto !important; min-height: 56px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px !important; flex-wrap: wrap; gap: 8px; }
     .la-header-context { flex: 1 1 100%; }
     .la-header-actions { flex: 1 1 100%; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .la-header-actions > .supabase-quota-warning { grid-column: 1 / -1; justify-self: start; }
     .la-header-actions > button { justify-content: center; width: 100%; }
     .la-phase-label { display: none !important; }
     .la-quest-title { min-width: 0; max-width: none !important; white-space: normal !important; overflow-wrap: anywhere; font-size: 14px !important; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

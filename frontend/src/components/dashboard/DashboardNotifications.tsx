@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { notificationQuota } from '@/services/supabaseQuotaNotices'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/services/supabase'
@@ -438,6 +440,7 @@ const NotificationBellForOwner: React.FC<NotificationBellProps> = ({ userId, onV
               <div>
                 <div style={{ color: '#e6edf3', fontSize: '13px', fontWeight: '700' }}>
                   🔔 Inbox{unread.length > 0 ? ` · ${unread.length} new` : ''}
+                  <SupabaseQuotaWarning id="notifications-quota" notice={notificationQuota} />
                 </div>
                 <div style={{ color: '#6e7681', fontSize: '10px', marginTop: 2 }}>
                   {loading ? 'Refreshing notifications...' : lastUpdatedAt ? `Updated ${timeAgo(lastUpdatedAt)}` : 'Ready'}

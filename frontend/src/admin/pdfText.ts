@@ -32,7 +32,7 @@ export async function extractTextFromPdf(file: File): Promise<string> {
   if (file.size > MAX_PDF_BYTES) throw new Error('The PDF exceeds 10 MB. Split it into smaller lesson PDFs before uploading.')
   const pdfjs = await import('pdfjs-dist')
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url).toString()
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), enableXfa: false })
   try {
     const pdf = await task.promise
     if (pdf.numPages > MAX_PDF_PAGES) throw new Error('The PDF exceeds 80 pages. Upload one lesson at a time.')

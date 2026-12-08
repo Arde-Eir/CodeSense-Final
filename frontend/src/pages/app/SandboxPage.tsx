@@ -1,7 +1,11 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { analysisQuota } from '@/services/supabaseQuotaNotices'
 import { learningProfileQuery, logSectionAnalysis } from '@/services/classrooms';
 import { useClassroom, useLearningProfile } from '@/components/ClassroomState';
+import { useClassroomTeaching } from '@/components/ClassroomTeachingState';
+import { ClassroomTeachingControls } from '@/components/ClassroomTeachingControls';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import '@/layout.css';
 import { CodeEditor } from '@/components/Editor/CodeEditor';
 import { analyzeCode, cancelAnalysis } from '@/services/api';
@@ -460,6 +464,9 @@ export const SandboxPage = () => {
   const user = useLearningProfile(accountUser);
   const { section, refreshSection } = useClassroom();
   const sectionId = section?.id ?? null;
+  const teachingPreview = section?.can_manage === true;
+  const teaching = useClassroomTeaching();
+  const [teachingError, setTeachingError] = useState<string | null>(null);
   const editorRef = useRef<any>(null);
   const analysisRequestRef = useRef(0);
 
@@ -471,7 +478,10 @@ export const SandboxPage = () => {
   const [mode, setMode] = useState<AppMode>('analyze');
   const [code, setCode] = useState<string>(() => {
     try {
-      const restored = isPreview ? null : sessionStorage.getItem('cs-sandbox-restore');
+      const classroomExampleKey = `codesense-teaching-example:${user?.id}:${section?.id}`;
+      const classroomExample = section ? sessionStorage.getItem(classroomExampleKey) : null;
+      if (classroomExample !== null) { sessionStorage.removeItem(classroomExampleKey); return classroomExample; }
+      const restored = isPreview || teachingPreview ? null : sessionStorage.getItem('cs-sandbox-restore');
       if (restored && restored.trim().length > 0) {
         sessionStorage.removeItem('cs-sandbox-restore');
         return restored;
@@ -585,7 +595,7 @@ int main() {
   };
 
   const fetchLiveStats = useCallback(async () => {
-    if (!user?.id) return;
+    if (!user?.id || teachingPreview) return;
     try {
       const { data } = await learningProfileQuery(sectionId, 'totalxp, sandbox_runs').eq('id', user.id).single();
       if (data) {
@@ -593,7 +603,7 @@ int main() {
         setLiveStats({ totalXP: data.totalxp ?? 0, currentLevel: rank.level, sandboxRuns: data.sandbox_runs ?? 0, rankName: rank.name });
       }
     } catch (err) { console.error('Failed to fetch live stats:', err); }
-  }, [user?.id, sectionId]);
+  }, [user?.id, sectionId, teachingPreview]);
 
   useEffect(() => { fetchLiveStats(); }, [fetchLiveStats]);
 
@@ -633,7 +643,7 @@ int main() {
 
     let data: AnalysisResult | null = null;
     try {
-      if (!isPreview) DataIsolationService.saveSandboxCode(isGuest ? null : user?.id || null, sourceCode, 'main.cpp');
+      if (!isPreview && !teachingPreview) DataIsolationService.saveSandboxCode(isGuest ? null : user?.id || null, sourceCode, 'main.cpp');
       data = await analyzeCode(sourceCode, {
         currentLevel: liveStats?.currentLevel,
       });
@@ -656,7 +666,11 @@ int main() {
       }
     }
 
-    if (data?.success && user) {
+    if (data?.success && teachingPreview && teaching?.lesson) {
+      try { await teaching.saveSource(sourceCode); setTeachingError(null); }
+      catch (caught) { setTeachingError(`The analysis completed, but its classroom example could not be saved: ${caught instanceof Error ? caught.message : String(caught)}`); }
+    }
+    if (data?.success && user && !teachingPreview) {
       setLiveStats(prev => prev ? { ...prev, sandboxRuns: prev.sandboxRuns + 1 } : prev);
       setRunFlash(true);
       setTimeout(() => setRunFlash(false), 2200);
@@ -729,14 +743,20 @@ int main() {
             background: 'rgba(88,166,255,0.08)', border: '1px solid rgba(88,166,255,0.2)',
             fontSize: '10px', color: '#58a6ff', fontFamily: 'IBM Plex Mono, monospace', fontWeight: '700',
           }}>
-            🔬 {isPreview ? 'SANDBOX PREVIEW' : 'FREE SANDBOX'} — No XP
+            🔬 {teachingPreview ? 'TEACHING PREVIEW' : isPreview ? 'SANDBOX PREVIEW' : 'FREE SANDBOX'} — No XP
           </div>
-          {!isPreview && <div className="sandbox-hud-wrap">
+          {!isPreview && !teachingPreview && <div className="sandbox-hud-wrap">
             <PlayerHUD user={user} isGuest={isGuest} liveStats={liveStats} runFlash={runFlash} />
           </div>}
           <button type="button" className="exit-btn cs-nav-button cs-nav-button--exit" data-testid="sandbox-exit" aria-label={isPreview ? 'Exit preview to homepage' : 'Exit to dashboard'} onClick={() => navigate(exitPath)}><span>Exit</span><ExitIcon /></button>
         </div>
       </header>
+      {section && <aside className="sandbox-classroom-context" data-testid="sandbox-classroom-context">
+        <div><strong>{section.name}</strong><span>{teachingPreview ? teaching?.lesson ? 'Live teaching · Successful analyses are saved as classroom examples.' : 'Teaching workspace · Start a live recorded lesson to share with students.' : section.term}</span></div>
+        <Link to="/classrooms" data-testid="sandbox-classroom-records">Classroom records →</Link>
+      </aside>}
+      <ClassroomTeachingControls />
+      {teachingError && <p role="alert" className="classroom-error">{teachingError}</p>}
 
       <main
         className={`main-layout ${mode === 'build' ? 'build-layout' : ''} ${mode === 'build' && !buildRailOpen ? 'build-layout-rail-closed' : ''}`}
@@ -793,6 +813,7 @@ int main() {
                   <MagneticButton onClick={handleAnalyze} disabled={isAnalyzing} className="magnetic-button-wide" faceClassName="analyze-btn" data-testid="sandbox-analyze">
                     {isAnalyzing ? '⟳ Analyzing…' : 'ANALYZE CODE'}
                   </MagneticButton>
+                  {!isGuest && !isPreview && (!teachingPreview || teaching?.lesson) && <SupabaseQuotaWarning id="sandbox-save-quota" notice={analysisQuota} />}
                 </div>
               </div>
             </AccordionPanel>
@@ -1043,6 +1064,7 @@ int main() {
               <MagneticButton onClick={() => { setEditorFullscreen(false); handleAnalyze(); }} disabled={isAnalyzing} className="magnetic-button-wide" faceClassName="analyze-btn" data-testid="sandbox-fullscreen-analyze">
                 {isAnalyzing ? '⟳ Analyzing…' : 'ANALYZE CODE'}
               </MagneticButton>
+              {!isGuest && !isPreview && (!teachingPreview || teaching?.lesson) && <SupabaseQuotaWarning id="sandbox-fullscreen-save-quota" notice={analysisQuota} />}
             </div>
           </div>
         </div>

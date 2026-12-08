@@ -43,7 +43,7 @@ export const SupportVideoView = ({ videoRef, connected, onControl }: Props) => {
       try { await onControl(command) }
       finally {
         sending = false
-        if (pending && !disposed) timer = window.setTimeout(() => { void flush() }, 100)
+        if (pending && !disposed) timer = window.setTimeout(() => { void flush() }, 40)
       }
     }
     const wheel = (event: WheelEvent): void => {
@@ -56,7 +56,7 @@ export const SupportVideoView = ({ videoRef, connected, onControl }: Props) => {
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? video.videoHeight : 1
       const deltaY = Math.max(-1200, Math.min(1200, (pending?.deltaY ?? 0) + event.deltaY * unit))
       pending = { kind: 'scroll', ...position, deltaY }
-      if (timer === null && !sending) timer = window.setTimeout(() => { void flush() }, 100)
+      if (timer === null && !sending) timer = window.setTimeout(() => { void flush() }, 40)
     }
     video.addEventListener('wheel', wheel, { passive: false })
     return () => {
@@ -85,7 +85,7 @@ export const SupportVideoView = ({ videoRef, connected, onControl }: Props) => {
             const position = videoPosition(event.currentTarget, event.clientX, event.clientY)
             if (!position) return
             positionRef.current = position
-            if (!connected || pointerPendingRef.current || Date.now() - lastPointerRef.current < 150) return
+            if (!connected || pointerPendingRef.current || Date.now() - lastPointerRef.current < 50) return
             lastPointerRef.current = Date.now()
             pointerPendingRef.current = true
             void onControl({ kind: 'pointer', ...position }).finally(() => { pointerPendingRef.current = false })

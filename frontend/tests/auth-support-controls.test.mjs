@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/viteTestServer.mjs'
 
 const dom = new JSDOM('<body></body>', { url: 'http://localhost/' })
 const globals = {
@@ -32,8 +32,10 @@ const { LearnerSupportChat } = await server.ssrLoadModule('/src/components/Suppo
 const { applySupportControl } = await server.ssrLoadModule('/src/services/supportControl.ts')
 const { TourController } = await server.ssrLoadModule('/src/components/TourController.tsx')
 const { ProtectedRoute } = await server.ssrLoadModule('/src/routes/guards.tsx')
+const { supabase } = await server.ssrLoadModule('/src/services/supabase.ts')
 
 after(async () => {
+  await supabase.auth.dispose()
   await server.close()
   dom.window.close()
   for (const [key, descriptor] of previous) {

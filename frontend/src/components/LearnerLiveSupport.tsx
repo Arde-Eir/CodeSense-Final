@@ -1,3 +1,5 @@
+import { SupabaseQuotaWarning } from '@/components/SupabaseQuotaWarning'
+import { supportQuota } from '@/services/supabaseQuotaNotices'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 import { applySupportControl } from '@/services/supportControl'
@@ -145,7 +147,7 @@ export const LearnerLiveSupport: React.FC = () => {
         throw new Error('This browser does not support tab sharing. Open CodeSense over HTTPS in a current browser.')
       }
       const captureOptions: DisplayMediaStreamOptions & { preferCurrentTab: boolean; selfBrowserSurface: 'include' } = {
-        video: { displaySurface: 'browser', width: { ideal: 1280, max: 1920 }, frameRate: { ideal: 24, max: 24 } },
+        video: { displaySurface: 'browser', width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 }, frameRate: { ideal: 30, max: 30 } },
         audio: false,
         // Chrome can omit the requesting tab unless it is explicitly included.
         preferCurrentTab: true,
@@ -234,6 +236,7 @@ export const LearnerLiveSupport: React.FC = () => {
       padding: 16, borderRadius: 12, background: '#111827', color: '#fff',
       boxShadow: '0 8px 32px #0008', fontFamily: 'inherit',
     }}>
+      {session && <SupabaseQuotaWarning id="learner-live-help-quota" notice={supportQuota} />}
       {session?.status === 'requested' && <>
         <strong>{session.adminName} requests live help</strong>
         <p style={{ margin: '8px 0' }}>If you accept, share this CodeSense tab. The administrator can see the tab and use a visible cursor to navigate and change your account settings or content. You can stop at any time.</p>

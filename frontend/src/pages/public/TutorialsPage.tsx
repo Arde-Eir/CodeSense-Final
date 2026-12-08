@@ -534,10 +534,10 @@ int main() {
     id: 'admin-basics',
     icon: '🛡',
     title: 'Admin Panel — Moderation Basics',
-    tagline: 'Review access requests, manage accounts, and inspect learner progress.',
+    tagline: 'Review access requests, manage accounts, inspect progress, and assist learners through live tab sharing.',
     category: 'Admin',
     difficulty: 'Intermediate',
-    estMinutes: 6,
+    estMinutes: 8,
     adminOnly: true,
     steps: [
       {
@@ -559,8 +559,8 @@ int main() {
       },
       {
         title: 'Review learner progress',
-        instruction: 'Choose View Progress on a user to inspect a read-only snapshot of their profile, learning progress and reports. Your signed-in identity stays the same.',
-        hint: 'Request Live Help is a separate action. The learner must approve sharing their actual CodeSense tab and can stop the session at any time.',
+        instruction: 'Choose Progress Snapshot on a user to inspect a read-only view of their profile, learning progress and reports. Your signed-in identity stays the same.',
+        hint: 'Live Preview & Help is a separate action. The learner must approve sharing their actual CodeSense tab and can stop the session at any time.',
       },
       {
         title: 'Maintenance mode',
@@ -569,6 +569,19 @@ int main() {
       {
         title: 'Announcements',
         instruction: 'Create announcements with priority + pin. They appear in every user\'s 🔔 bell within seconds via Supabase realtime.',
+      },
+      {
+        title: 'Start an approved live preview',
+        instruction: 'In Users, choose Live Preview & Help. Ask the learner to choose Share this tab, select their CodeSense browser tab and confirm approval. Once connected, use the visible cursor, click and scroll controls to help them. Passwords, secret codes, file inputs and external links remain protected.',
+      },
+      {
+        title: 'Check received video quality',
+        instruction: 'The video targets Full HD at 30 fps. Read the received resolution, frame rate, network round trip and average video buffer below the viewer. Use View size or Fullscreen for a larger view; these controls do not add capture detail.',
+        hint: 'Device performance, source resolution and both connections affect quality. Network round trip is not total viewing delay. Video, cursor actions and chat use WebRTC instead of buffered recording chunks.',
+      },
+      {
+        title: 'Chat and finish the help session',
+        instruction: 'Use chat to exchange messages while helping. Hide chat preserves the conversation and connection. Choose End session when finished; the learner can also choose Stop sharing and control. Live help is not saved as a video recording.',
       },
     ],
   },
@@ -782,7 +795,7 @@ export const TutorialsPage: React.FC = () => {
       background: 'linear-gradient(135deg, #0d1117 0%, #1a1f2e 100%)',
       color: 'white', fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
     }}>
-      <header className="tut-header" style={{
+      <header data-testid="tutorials-page" className="tut-header" style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         padding: '16px 32px', background: 'rgba(22,27,34,0.95)',
         borderBottom: '1px solid #21262d', position: 'sticky', top: 0, zIndex: 10,
